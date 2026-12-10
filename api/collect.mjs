@@ -1,6 +1,6 @@
 /* Receives batched usage events from the deck. Stores no IP address. */
-import { db } from './_lib/db.js';
-import { send, readJson, sameOrigin, str, cookies } from './_lib/http.js';
+import { db } from './_lib/db.mjs';
+import { send, readJson, sameOrigin, str, cookies } from './_lib/http.mjs';
 const ID = /^[a-z0-9-]{8,40}$/i, NAME = /^[a-z][a-z0-9_]{1,31}$/;
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headlesschrome|lighthouse|pingdom|monitor/i;
 function ua(s = '') {

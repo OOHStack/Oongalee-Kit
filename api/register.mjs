@@ -1,6 +1,6 @@
 /* Optional sign-up from the deck: name, email, company, client. */
-import { db } from './_lib/db.js';
-import { send, readJson, sameOrigin, str } from './_lib/http.js';
+import { db } from './_lib/db.mjs';
+import { send, readJson, sameOrigin, str } from './_lib/http.mjs';
 const ID = /^[a-z0-9-]{8,40}$/i, EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { ok: false });

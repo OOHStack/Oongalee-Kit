@@ -1,6 +1,6 @@
 /* one visitor's (or lead's) sessions and event timeline */
-import { db } from '../_lib/db.js';
-import { send, isAdmin } from '../_lib/http.js';
+import { db } from '../_lib/db.mjs';
+import { send, isAdmin } from '../_lib/http.mjs';
 export default async function handler(req, res) {
   if (!isAdmin(req)) return send(res, 401, { ok: false });
   const pool = await db().catch(() => null);

@@ -3,10 +3,10 @@ import assert from 'node:assert';
 import { Readable } from 'node:stream';
 process.env.ADMIN_PASSWORD = 'test-pass-123'; process.env.ADMIN_SESSION_SECRET = 'x'.repeat(40);
 if (!process.env.DATABASE_URL) { console.log('skip api tests: no DATABASE_URL'); process.exit(0); }
-const collect = (await import('../api/collect.js')).default, register = (await import('../api/register.js')).default;
-const login = (await import('../api/admin/login.js')).default, stats = (await import('../api/admin/stats.js')).default;
-const timeline = (await import('../api/admin/timeline.js')).default, exp = (await import('../api/admin/export.js')).default;
-const { getPool } = await import('../api/_lib/db.js');
+const collect = (await import('../api/collect.mjs')).default, register = (await import('../api/register.mjs')).default;
+const login = (await import('../api/admin/login.mjs')).default, stats = (await import('../api/admin/stats.mjs')).default;
+const timeline = (await import('../api/admin/timeline.mjs')).default, exp = (await import('../api/admin/export.mjs')).default;
+const { getPool } = await import('../api/_lib/db.mjs');
 const call = async (h, { method = 'POST', url = '/', body, headers = {} } = {}) => {
   const req = Readable.from(body ? [Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))] : []);
   Object.assign(req, { method, url, headers: { host: 'deck.test', 'user-agent': 'Mozilla/5.0 (Macintosh) Chrome/130', 'x-vercel-ip-country': 'CA', 'x-vercel-ip-city': 'Toronto', ...headers } });

@@ -1,6 +1,6 @@
-import { db } from '../_lib/db.js';
-import { send, isAdmin } from '../_lib/http.js';
-import { filters, SESS } from '../_lib/filters.js';
+import { db } from '../_lib/db.mjs';
+import { send, isAdmin } from '../_lib/http.mjs';
+import { filters, SESS } from '../_lib/filters.mjs';
 export default async function handler(req, res) {
   if (!isAdmin(req)) return send(res, 401, { ok: false, error: 'Sign in required.' });
   const pool = await db().catch(e => { console.error(e.message); return null; });

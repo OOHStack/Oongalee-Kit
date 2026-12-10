@@ -1,4 +1,4 @@
-import { send, readJson, safeEqual, makeToken, isSecure, sameOrigin } from '../_lib/http.js';
+import { send, readJson, safeEqual, makeToken, isSecure, sameOrigin } from '../_lib/http.mjs';
 const tries = new Map();
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { ok: false });
