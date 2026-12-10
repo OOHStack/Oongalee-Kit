@@ -378,6 +378,19 @@ html.menu-open .srch,html.menu-open .ogn,html.menu-open .ogr,html.menu-open .arr
 .mfoot{flex-wrap:wrap}.mbtn2{min-height:42px;padding:0 18px;border-radius:24px;border:1px solid rgba(199,166,239,.45);background:transparent;color:#F4EFF7;font:inherit;font-weight:600;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}.mbtn2:hover{background:rgba(199,166,239,.12)}.mbtn2:focus-visible{outline:2px solid #C7A6EF;outline-offset:3px}.mbtn2 svg{width:17px;height:17px;color:#C7A6EF}.mbtn2.gw svg{color:#F6DFA8}.mbtn2[hidden]{display:none}
 .mfoot .mpriv{margin-left:auto;font-size:12.5px;color:#8E7BA3}.mfoot .mpriv a{color:#C7A6EF}.mfoot .mpriv[hidden]{display:none}
 @media (max-width:760px),(hover:none){.mfoot .mpriv{margin-left:0;flex-basis:100%}.mfoot p:not(.mpriv){display:none}}
+/* corner controls sit directly on the dark edge, no cards; the logo anchors the top left */
+.brand{position:fixed;top:17px;left:22px;z-index:40;display:block;line-height:0;border-radius:6px;transition:opacity .25s,visibility .25s}.brand img{height:30px;width:auto;display:block}
+.brand:focus-visible{outline:2px solid #C7A6EF;outline-offset:4px}
+.burger{background:transparent;border-color:transparent;backdrop-filter:none}.burger:hover{background:rgba(199,166,239,.12)}
+.arrows{background:transparent;border-color:transparent;backdrop-filter:none;opacity:.85}.arrows button:hover{background:rgba(199,166,239,.12)}
+.ogn{background:transparent;border-color:transparent;backdrop-filter:none;padding:4px 0}
+.ogfab:hover,.ogfab[aria-expanded=true],.ogpriv:hover{background:rgba(199,166,239,.12)}
+.ogfab{padding-left:8px}
+/* full screen: the menu button and arrows float over the slide, so they keep a faint backing there */
+html.isfs .burger,html.isfs .arrows{background:rgba(18,13,28,.72);backdrop-filter:blur(8px)}
+html.isfs .brand,html.menu-open .brand{opacity:0;visibility:hidden;pointer-events:none}
+@media (max-width:899px),(orientation:portrait){.brand{top:15px;left:12px;width:30px;overflow:hidden}.brand img{height:30px}.srch{left:52px!important}}
+@media (min-width:900px) and (max-width:1180px) and (orientation:landscape){.srch{width:min(440px,calc(100vw - 360px))}}
 /* the question panel drops from the search bar */
 #ogAsk{left:max(12px,calc(50% - 215px));right:auto;top:66px;bottom:auto;transform-origin:50% -12px;max-height:calc(100vh - 140px)}
 .ogr textarea{display:block;width:100%;margin:3px 0 8px;min-height:84px;border:1px solid #D6C9DF;border-radius:8px;padding:8px 9px;font:inherit;font-size:14px;line-height:1.4;color:#271A35;background:#fff;resize:vertical}
@@ -1000,6 +1013,7 @@ html.menu-open .srch,html.menu-open .ogn,html.menu-open .ogr,html.menu-open .arr
 
 </main>
 <button type="button" class="burger" id="burger" aria-expanded="false" aria-controls="menu" aria-label="Open deck menu"><i></i><i></i><i></i></button>
+<a class="brand" id="brand" href="./" aria-label="Oongalee: back to the cover"><img src="img/logo.png" alt="Oongalee" width="560" height="126"></a>
 <div class="srch" id="srch" role="search"><div class="sbox"><svg class="si" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="sq" type="search" autocomplete="off" spellcheck="false" placeholder="Search pricing, markets, specs, audiences…" aria-label="Search the deck" role="combobox" aria-expanded="false" aria-controls="sres" aria-autocomplete="list"><kbd aria-hidden="true">/</kbd><button type="button" class="sx" id="sx" aria-label="Clear search">×</button></div><div class="sres" id="sres" role="listbox" aria-label="Search results" hidden></div></div>
 <div class="arrows" aria-label="Slide navigation" role="group"><button type="button" id="prev" aria-label="Previous slide">←</button><span id="pgn" aria-live="polite"></span><button type="button" id="next" aria-label="Next slide">→</button></div>
 <div class="pgbar" aria-hidden="true"><i id="prog"></i></div>
@@ -1093,7 +1107,8 @@ const BASE_TITLE=document.title,slideTitle=i=>{const id=pages[i].id;return i===0
 const slideURL=i=>{const id=pages[i].id;return PATH_MODE?((OG_BASE+'/'+SLUG[id]).replace(/(.)\/$/,'$1'))+location.search:'#'+(SLUG[id]||id)};
 const idFromURL=()=>{if(PATH_MODE){const p=ogPath().replace(/\/index\.html$/,'/').replace(/^\/+|\/+$/g,'');if(p&&SLUG_ID[p]!==undefined)return SLUG_ID[p]}const h=decodeURIComponent(location.hash.slice(1));if(!h)return null;return SLUG_ID[h]!==undefined&&h!==''?SLUG_ID[h]:(pages.some(p=>p.id===h)?h:null)};
 let tick;deck.addEventListener('scroll',()=>{clearTimeout(tick);tick=setTimeout(()=>{const i=cur();navState(i);const u=slideURL(i),now=PATH_MODE?location.pathname+location.search:location.hash;if(now!==u&&!(PATH_MODE&&location.hash&&false)){try{history.replaceState(null,'',u)}catch(e){}}document.title=slideTitle(i)},120)});
-$('#prev').onclick=()=>go(cur()-1);$('#fs').onclick=()=>{const el=document.documentElement;(document.fullscreenElement?document.exitFullscreen():el.requestFullscreen?el.requestFullscreen():Promise.reject()).then(()=>closeMenu()).catch(()=>{$('#fs').textContent='Try a new tab'})};document.addEventListener('fullscreenchange',()=>{$('#fs').textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
+$('#prev').onclick=()=>go(cur()-1);$('#fs').onclick=()=>{const el=document.documentElement;(document.fullscreenElement?document.exitFullscreen():el.requestFullscreen?el.requestFullscreen():Promise.reject()).then(()=>closeMenu()).catch(()=>{$('#fs').textContent='Try a new tab'})};$('#brand')&&$('#brand').addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();if(cur()>2){pages[0].scrollIntoView({behavior:'instant',inline:'start',block:'start'});navState(0)}else go(0)});
+document.addEventListener('fullscreenchange',()=>{$('#fs').textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
 /* full screen (the button, or the browser's own F11): only the slide, with the menu and arrows fading out until the pointer moves */
 (function(){const H=document.documentElement,fsq=matchMedia('(display-mode: fullscreen)');let idleT=0;
  const isFs=()=>!!document.fullscreenElement||fsq.matches||(innerHeight>=screen.height-1&&innerWidth>=screen.width-1&&!vert());
