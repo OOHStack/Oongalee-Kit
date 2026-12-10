@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db } from './_lib/db.mjs';
 import { points } from './_lib/inventory.mjs';
-import { getSetting, validSlug } from './_lib/settings.mjs';
+import { getSetting, validSlug, isExpired } from './_lib/settings.mjs';
 let TPL = null;
 const tpl = () => TPL || (TPL = fs.readFileSync(path.join(process.cwd(), 'deck.html'), 'utf8'));
 const safe = s => String(s || '').replace(/['`]/g, '’').replace(/[<>"\\$]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -26,9 +26,9 @@ function swaps(v) {
     ["Advertisers from Talon's published credits. Concepts for discussion.", talon ? "Advertisers from Talon's published credits. Concepts for discussion." : 'Concepts for discussion.'],
     ['name="agency" value="Talon Canada"', `name="agency" value="${A}"`], ['<title>Oongalee Planner</title>', `<title>Oongalee × ${A}</title>`]];
 }
-const page404 = () => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Link not active · Oongalee</title>
+const page404 = (expired) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Link not active · Oongalee</title>
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#271A35;color:#fff;font:16px/1.5 system-ui,sans-serif;padding:24px}div{max-width:420px;text-align:center}img{height:40px;margin-bottom:18px}a{color:#C7A6EF}</style></head>
-<body><div><img src="/img/logo.png" alt="Oongalee"><h1 style="font-size:24px">This link isn’t active</h1><p>The version of the deck you were sent may have been retired. You can still view the general deck.</p><p><a href="/">Open the Oongalee deck</a></p></div></body></html>`;
+<body><div><img src="/img/logo.png" alt="Oongalee"><h1 style="font-size:24px">${expired ? 'This link has expired' : 'This link isn’t active'}</h1><p>${expired ? 'The version of the deck you were sent has reached its end date. Ask your Oongalee representative for a current link, or view the general deck.' : 'The version of the deck you were sent may have been retired. You can still view the general deck.'}</p><p><a href="/">Open the Oongalee deck</a></p></div></body></html>`;
 export default async function handler(req, res) {
   const u = new URL(req.url, 'http://x');
   const vslug = (u.searchParams.get('v') || '').toLowerCase();
@@ -51,10 +51,12 @@ export default async function handler(req, res) {
         const r = validSlug(vslug) ? (await pool.query('select * from og_versions where slug=$1 and enabled', [vslug])).rows[0] : null;
         if (!r) { res.statusCode = 404; res.setHeader('Cache-Control', 'no-store'); return res.end(page404()); }
         const c = r.config || {};
+        if (isExpired(c)) { res.statusCode = 410; res.setHeader('Cache-Control', 'no-store'); return res.end(page404(true)); }
         data.version = { slug: r.slug, agency: r.agency, agencyShort: r.agency_short || r.agency, client: r.client, category: r.category, creatives: c.creatives || {}, hidden: c.hidden || [], budget: c.budget || null };
         data.base = '/' + r.slug;
         const o = c.ratecard || {};
-        if (o.cpm || o.weeklyRate) data.ratecard = Object.assign({ thresholds: {} }, data.ratecard || {}, { cpm: o.cpm || (data.ratecard && data.ratecard.cpm) || null, weeklyRate: o.weeklyRate || (data.ratecard && data.ratecard.weeklyRate) || null, custom: true });
+        if (c.hideRates) data.ratecard = data.ratecard ? { thresholds: data.ratecard.thresholds || {}, hidden: true } : null;
+        else if (o.cpm || o.weeklyRate) data.ratecard = Object.assign({ thresholds: {} }, data.ratecard || {}, { cpm: o.cpm || (data.ratecard && data.ratecard.cpm) || null, weeklyRate: o.weeklyRate || (data.ratecard && data.ratecard.weeklyRate) || null, custom: true });
       }
     } catch (e) { console.error('render data', e.message); }
   } else if (vslug) { res.statusCode = 503; res.setHeader('Cache-Control', 'no-store'); return res.end(page404()); }

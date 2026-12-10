@@ -1,6 +1,9 @@
 /* Optional sign-up from the deck: name, email, company, client. */
 import { db } from './_lib/db.mjs';
 import { send, readJson, sameOrigin, str } from './_lib/http.mjs';
+import { alertSettings, postAlert, who, siteUrl } from './_lib/alerts.mjs';
+import { hashEmail, logPrivacy } from './_lib/erase.mjs';
+export const NOTICE = 'privacy-notice-2026-12';
 const ID = /^[a-z0-9-]{8,40}$/i, EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { ok: false });
@@ -14,11 +17,19 @@ export default async function handler(req, res) {
   if (!pool) return send(res, 503, { ok: false, error: 'Sign-up is not available right now.' });
   try {
     await pool.query(`insert into og_visitors (vid, ref) values ($1,$2) on conflict (vid) do update set last_seen = now()`, [b.vid, str(b.ref, 80)]);
-    const r = await pool.query(`insert into og_leads (vid, sid, name, email, company, client, consent_contact, draw_entry, ref)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+    const consent = !!b.consent, ctext = consent ? (str(b.consentText, 300) || 'Oongalee may contact me about this deck and my plan.') : null;
+    const r = await pool.query(`insert into og_leads (vid, sid, name, email, company, client, consent_contact, draw_entry, ref, consent_text, consent_at, notice)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, case when $7 then now() end, $11)
       on conflict (vid) do update set updated_at = now(), name = excluded.name, email = excluded.email, company = excluded.company,
-        client = excluded.client, consent_contact = excluded.consent_contact, draw_entry = og_leads.draw_entry or excluded.draw_entry
-      returning id`, [b.vid, ID.test(b.sid || '') ? b.sid : null, name, email.toLowerCase(), company, client, !!b.consent, !!b.draw, str(b.ref, 80)]);
-    return send(res, 200, { ok: true, id: r.rows[0].id });
+        client = excluded.client, consent_contact = excluded.consent_contact, draw_entry = og_leads.draw_entry or excluded.draw_entry,
+        consent_text = excluded.consent_text, consent_at = case when excluded.consent_contact then coalesce(og_leads.consent_at, now()) end, notice = excluded.notice
+      returning id, (xmax = 0) as inserted`, [b.vid, ID.test(b.sid || '') ? b.sid : null, name, email.toLowerCase(), company, client, consent, !!b.draw, str(b.ref, 80), ctext, NOTICE]);
+    const row = r.rows[0];
+    await logPrivacy(pool, consent ? 'consent_given' : 'registered_no_consent', hashEmail(email), JSON.stringify({ lead: row.id, notice: NOTICE, text: ctext })).catch(() => {});
+    if (row.inserted) {
+      const a = await alertSettings(pool).catch(() => null);
+      if (a && a.onSignup) await postAlert(a.webhook, `New sign-up on the Oongalee deck: ${who({ name, company })}${consent ? ', happy to be contacted' : ', did not ask to be contacted'}. ${siteUrl(req)}/admin`);
+    }
+    return send(res, 200, { ok: true, id: row.id });
   } catch (e) { console.error('register', e.message); return send(res, 500, { ok: false, error: 'Could not save. Please try again.' }); }
 }

@@ -35,6 +35,11 @@ export function cleanVersion(b = {}) {
     slug: String(b.slug || '').toLowerCase(), agency: String(b.agency || '').trim().slice(0, 80), agency_short: String(b.agency_short || '').trim().slice(0, 40) || null,
     client: String(b.client || '').trim().slice(0, 80) || null, category: String(b.category || '').trim().slice(0, 20) || null, enabled: b.enabled !== false,
     config: { hidden: (Array.isArray(c.hidden) ? c.hidden : []).filter(x => SLIDE_IDS.includes(x) && x !== 'cover'), ratecard: c.ratecard ? { cpm: pos(c.ratecard.cpm), weeklyRate: pos(c.ratecard.weeklyRate) } : {}, creatives,
-      budget: pos(c.budget), notes: c.notes ? String(c.notes).slice(0, 500) : null }
+      budget: pos(c.budget), notes: c.notes ? String(c.notes).slice(0, 500) : null,
+      expires: /^\d{4}-\d{2}-\d{2}$/.test(c.expires || '') ? c.expires : null, hideRates: !!c.hideRates }
   };
 }
+
+/* today's date in Toronto, YYYY-MM-DD */
+export const todayTO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+export const isExpired = cfg => !!(cfg && cfg.expires && todayTO() > cfg.expires);

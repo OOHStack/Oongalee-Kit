@@ -1,6 +1,7 @@
 /* Receives batched usage events from the deck. Stores no IP address. */
 import { db } from './_lib/db.mjs';
 import { send, readJson, sameOrigin, str, cookies } from './_lib/http.mjs';
+import { alertSettings, postAlert, who, plain, siteUrl } from './_lib/alerts.mjs';
 const ID = /^[a-z0-9-]{8,40}$/i, NAME = /^[a-z][a-z0-9_]{1,31}$/;
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headlesschrome|lighthouse|pingdom|monitor/i;
 function ua(s = '') {
@@ -30,14 +31,15 @@ export default async function handler(req, res) {
     await client.query('begin');
     await client.query(`insert into og_visitors (vid, ref, internal) values ($1,$2,$3)
       on conflict (vid) do update set last_seen = now(), ref = coalesce(og_visitors.ref, excluded.ref), internal = og_visitors.internal or excluded.internal`, [vid, str(body.ref, 80), internal]);
-    await client.query(`insert into og_sessions (sid, vid, ref, utm_source, utm_medium, utm_campaign, utm_content, referrer_host, landing_slide, device, os, browser, viewport, lang, tz, country, region, city, duration_ms, max_index, internal, version)
+    const sess = (await client.query(`insert into og_sessions (sid, vid, ref, utm_source, utm_medium, utm_campaign, utm_content, referrer_host, landing_slide, device, os, browser, viewport, lang, tz, country, region, city, duration_ms, max_index, internal, version)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
       on conflict (sid) do update set last_at = now(), duration_ms = greatest(og_sessions.duration_ms, excluded.duration_ms),
-        max_index = greatest(og_sessions.max_index, excluded.max_index), internal = og_sessions.internal or excluded.internal`,
+        max_index = greatest(og_sessions.max_index, excluded.max_index), internal = og_sessions.internal or excluded.internal
+      returning internal, ref, version, city, region, device`,
       [sid, vid, str(body.ref, 80), str(c.utm_source, 80), str(c.utm_medium, 80), str(c.utm_campaign, 120), str(c.utm_content, 120), str(c.referrer, 120), str(c.landing, 40),
        u.device, u.os, u.browser, str(c.viewport, 20), str(c.lang, 20), str(c.tz, 40),
        hdr(req, 'x-vercel-ip-country'), hdr(req, 'x-vercel-ip-country-region'), hdr(req, 'x-vercel-ip-city'),
-       Math.max(0, Math.min(864e5, Math.round(+body.duration || 0))), Math.max(0, Math.min(500, Math.round(+body.maxIndex || 0))), internal, /^[a-z0-9-]{1,40}$/.test(body.version || '') ? body.version : null]);
+       Math.max(0, Math.min(864e5, Math.round(+body.duration || 0))), Math.max(0, Math.min(500, Math.round(+body.maxIndex || 0))), internal, /^[a-z0-9-]{1,40}$/.test(body.version || '') ? body.version : null])).rows[0];
     const rows = [];
     for (const e of events) {
       if (!e || !NAME.test(e.n || '')) continue;
@@ -52,10 +54,32 @@ export default async function handler(req, res) {
       await client.query(`insert into og_events (sid, vid, ts, name, slide, idx, label, value, num, data) values ${vals.join(',')}`, params);
     }
     await client.query('commit');
+    if (sess && sess.ref && !sess.internal) await recipientAlerts(pool, req, sid, sess, rows).catch(e => console.error('alert', e.message));
     return send(res, 200, { ok: true, n: rows.length });
   } catch (e) {
     await client.query('rollback').catch(() => {});
     console.error('collect', e.message);
     return send(res, 500, { ok: false });
   } finally { client.release(); }
+}
+
+/* Open and planner alerts for tracked recipients. Each fires at most once per session. */
+async function recipientAlerts(pool, req, sid, sess, rows) {
+  const a = await alertSettings(pool);
+  if (!a || (!a.onOpen && !a.onPlanner)) return;
+  const rec = (await pool.query('select * from og_recipients where token=$1', [sess.ref])).rows[0];
+  if (!rec) return;
+  const admin = siteUrl(req) + '/admin#rcpV';
+  const where = [sess.city, sess.region].filter(Boolean).map(plain).join(', ');
+  if (a.onOpen) {
+    const claim = await pool.query('update og_sessions set alerted=true where sid=$1 and not alerted returning sid', [sid]);
+    if (claim.rowCount) {
+      const n = (await pool.query('select count(*)::int n from og_sessions where ref=$1 and not internal', [rec.token])).rows[0].n;
+      await postAlert(a.webhook, `${who(rec)} opened the Oongalee deck${sess.version ? ' (/' + plain(sess.version) + ')' : ''}. ${n > 1 ? 'Visit ' + n : 'First visit'}${where ? ' · ' + where : ''}${sess.device ? ' · ' + plain(sess.device) : ''}. ${admin}`);
+    }
+  }
+  if (a.onPlanner && rows.some(r => /^planner_(change|scenario|full|advanced|copy|download)$/.test(r[3]))) {
+    const claim = await pool.query('update og_sessions set alerted_plan=true where sid=$1 and not alerted_plan returning sid', [sid]);
+    if (claim.rowCount) await postAlert(a.webhook, `${who(rec)} is building a plan in the Oongalee planner right now. ${admin}`);
+  }
 }

@@ -7,6 +7,7 @@ const collect = (await import('../api/collect.mjs')).default, register = (await 
 const login = (await import('../api/admin/login.mjs')).default, stats = (await import('../api/admin/stats.mjs')).default;
 const timeline = (await import('../api/admin/timeline.mjs')).default, exp = (await import('../api/admin/export.mjs')).default;
 const { getPool } = await import('../api/_lib/db.mjs');
+const recipients = (await import('../api/admin/recipients.mjs')).default, privacy = (await import('../api/admin/privacy.mjs')).default;
 const inventory = (await import('../api/admin/inventory.mjs')).default, ratecard = (await import('../api/admin/ratecard.mjs')).default, versions = (await import('../api/admin/versions.mjs')).default, render = (await import('../api/render.mjs')).default;
 process.chdir(new URL('..', import.meta.url).pathname);
 const call = async (h, { method = 'POST', url = '/', body, headers = {} } = {}) => {
@@ -17,7 +18,7 @@ const call = async (h, { method = 'POST', url = '/', body, headers = {} } = {}) 
   await h(req, res); let j = null; try { j = JSON.parse(out.body) } catch {} return { ...out, json: j };
 };
 let n = 0; const t = async (name, f) => { try { await f(); n++; console.log('ok  ', name) } catch (e) { console.log('FAIL', name, e.message); process.exitCode = 1 } };
-const pool = getPool(); await pool.query('drop table if exists og_events, og_sessions, og_visitors, og_leads, og_settings, og_venues, og_versions');
+const pool = getPool(); await pool.query('drop table if exists og_events, og_sessions, og_visitors, og_leads, og_settings, og_venues, og_versions, og_recipients, og_privacy_log');
 const vid = 'v-' + Math.random().toString(36).slice(2, 12), sid = 's-' + Math.random().toString(36).slice(2, 12), now = Date.now();
 await t('collect rejects GET and bad ids', async () => { assert.equal((await call(collect, { method: 'GET' })).status, 405); assert.equal((await call(collect, { body: { vid: 'x', sid: 'y' } })).status, 400) });
 await t('collect rejects cross-origin', async () => { assert.equal((await call(collect, { body: { vid, sid }, headers: { origin: 'https://evil.example' } })).status, 403) });
@@ -87,5 +88,77 @@ await t('render version: names swapped safely, slide hidden, rates merged', asyn
 await t('render unknown version 404', async () => { const r = await call(render, { method: 'GET', url: '/api/render?v=nope-nope' }); assert.equal(r.status, 404) });
 await t('talon seeded', async () => { const r = await call(render, { method: 'GET', url: '/api/render?v=talon' }); assert.equal(r.status, 200); assert(r.body.includes('Prepared for Talon Canada')) });
 await t('analytics version filter', async () => { await call(collect, { body: { vid: 'v-acmevis01', sid: 's-acmeses01', version: 'acme-co', events: [{ n: 'slide_view', s: 'cover', i: 0 }] } }); const j = (await call(stats, { method: 'GET', url: '/api/admin/stats?v=acme-co', headers: { cookie } })).json; assert.equal(j.kpis.sessions, 1); const g = (await call(stats, { method: 'GET', url: '/api/admin/stats?v=_generic', headers: { cookie } })).json; assert.equal(g.kpis.sessions, 1) });
+
+/* recipients, alerts, version controls, privacy */
+const sent = []; const realFetch = globalThis.fetch; globalThis.fetch = async (u, o) => { sent.push({ u: String(u), body: JSON.parse(o.body) }); return { ok: true, status: 200 } };
+let tok;
+await t('recipients need login', async () => { assert.equal((await call(recipients, { method: 'GET' })).status, 401) });
+await t('alerts reject non-https or local webhooks', async () => {
+  for (const w of ['http://hooks.slack.com/x', 'https://127.0.0.1/x', 'https://localhost/x']) assert.equal((await call(recipients, { body: { op: 'alerts', webhook: w, onOpen: true }, headers: { cookie } })).status, 400);
+  const r = await call(recipients, { body: { op: 'alerts', webhook: 'https://hooks.slack.com/services/T/B/x', onOpen: true, onPlanner: true, onSignup: true }, headers: { cookie } }); assert.equal(r.status, 200);
+  const g = await call(recipients, { method: 'GET', headers: { cookie } }); assert(!JSON.stringify(g.json).includes('services/T/B/x')); assert.equal(g.json.alerts.set, true);
+});
+await t('create recipient links, skip bad rows and duplicates', async () => {
+  const r = await call(recipients, { body: { op: 'create', version: 'talon', rows: [{ name: 'Priya Shah', email: 'priya@talon.ca', company: 'Talon' }, { name: '', email: 'x@y.co' }, { name: 'Bad Email', email: 'nope' }] }, headers: { cookie } });
+  assert.equal(r.json.made.length, 1); assert.equal(r.json.skipped.length, 2); tok = r.json.made[0].token; assert(/^ps-[a-z2-9]{6}$/.test(tok), tok);
+  const d = await call(recipients, { body: { op: 'create', version: 'talon', rows: [{ name: 'Priya S', email: 'PRIYA@talon.ca' }] }, headers: { cookie } }); assert.equal(d.json.made.length, 0);
+  assert.equal((await call(recipients, { body: { op: 'create', version: 'nope-nope', rows: [{ name: 'A' }] }, headers: { cookie } })).status, 400);
+});
+await t('recipient open alerts once per session, planner alert once', async () => {
+  sent.length = 0; const b = { vid: 'v-priya0001', sid: 's-priya0001', ref: tok, version: 'talon', events: [{ n: 'slide_view', s: 'cover', i: 0 }] };
+  await call(collect, { body: b }); await call(collect, { body: b });
+  assert.equal(sent.length, 1); assert(/Priya Shah \(Talon\) opened the Oongalee deck \(\/talon\)\. First visit · Toronto/.test(sent[0].body.text), sent[0].body.text);
+  await call(collect, { body: { ...b, events: [{ n: 'planner_change', s: 'planner', l: 'plObj', v: 'x' }] } }); await call(collect, { body: { ...b, events: [{ n: 'planner_change', s: 'planner' }] } });
+  assert.equal(sent.length, 2); assert(/building a plan/.test(sent[1].body.text));
+  await call(collect, { body: { ...b, sid: 's-priya0002' } }); assert.equal(sent.length, 3); assert(/Visit 2/.test(sent[2].body.text));
+  await call(collect, { body: { ...b, sid: 's-priya0003', internal: true } }); assert.equal(sent.length, 3);
+  await call(collect, { body: { ...b, vid: 'v-other0001', sid: 's-other0001', ref: 'campaign-x' } }); assert.equal(sent.length, 3);
+});
+await t('recipient stats and timeline', async () => {
+  const g = await call(recipients, { method: 'GET', headers: { cookie } }); const r = g.json.recipients.find(x => x.token === tok); assert.equal(r.sessions, 2); assert.equal(r.planner, 2);
+  const tl = await call(timeline, { method: 'GET', url: '/api/admin/timeline?ref=' + tok, headers: { cookie } }); assert.equal(tl.json.recipient.name, 'Priya Shah'); assert.equal(tl.json.sessions.length, 3);
+});
+await t('sign-up alert and consent record', async () => {
+  sent.length = 0;
+  await call(register, { body: { vid: 'v-priya0001', sid: 's-priya0001', name: 'Priya Shah', email: 'priya@talon.ca', company: 'Talon', consent: true, consentText: 'Oongalee may contact me about this deck and my plan.' } });
+  assert.equal(sent.length, 1); assert(/New sign-up/.test(sent[0].body.text));
+  const l = (await pool.query("select * from og_leads where vid='v-priya0001'")).rows[0]; assert(l.consent_at); assert(/may contact me/.test(l.consent_text)); assert.equal(l.notice, 'privacy-notice-2026-12');
+  const lg = (await pool.query("select * from og_privacy_log where action='consent_given'")).rows; assert(lg.length >= 1); assert(!JSON.stringify(lg).includes('priya@'));
+});
+await t('withdraw consent', async () => {
+  const id = (await pool.query("select id from og_leads where vid='v-priya0001'")).rows[0].id;
+  assert.equal((await call(privacy, { body: { op: 'withdraw', leadId: id }, headers: { cookie } })).status, 200);
+  assert.equal((await pool.query('select consent_contact from og_leads where id=$1', [id])).rows[0].consent_contact, false);
+});
+await t('consent log export needs login and has no formula cells', async () => {
+  assert.equal((await call(privacy, { method: 'GET', url: '/api/admin/privacy?op=log' })).status, 401);
+  const r = await call(privacy, { method: 'GET', url: '/api/admin/privacy?op=log', headers: { cookie } }); assert(/consent_withdrawn/.test(r.body)); assert(/attachment/.test(r.headers['content-disposition']));
+});
+await t('erase follows email across recipient and lead', async () => {
+  const r = await call(privacy, { body: { op: 'erase', token: tok }, headers: { cookie } }); assert.equal(r.status, 200);
+  assert.equal(r.json.erased.leads, 1); assert.equal(r.json.erased.recipients, 1); assert(r.json.erased.sessions >= 3);
+  for (const [q, p] of [["select count(*)::int n from og_sessions where ref=$1", [tok]], ["select count(*)::int n from og_events where vid='v-priya0001'", []], ["select count(*)::int n from og_leads where email='priya@talon.ca'", []], ["select count(*)::int n from og_recipients where token=$1", [tok]]])
+    assert.equal((await pool.query(q, p)).rows[0].n, 0, q);
+  assert((await pool.query("select count(*)::int n from og_privacy_log where action='erased'")).rows[0].n >= 1);
+  assert.equal((await pool.query("select count(*)::int n from og_sessions where sid='s-other0001'")).rows[0].n, 1);
+});
+await t('purge requires cron secret or admin', async () => {
+  process.env.CRON_SECRET = 'cron-secret-123';
+  assert.equal((await call(privacy, { method: 'GET', url: '/api/admin/privacy?op=purge', headers: { authorization: 'Bearer wrong' } })).status, 401);
+  await pool.query("insert into og_sessions (sid, vid, started_at, last_at) values ('s-old000001','v-old000001', now()-interval '30 months', now()-interval '30 months')");
+  const r = await call(privacy, { method: 'GET', url: '/api/admin/privacy?op=purge', headers: { authorization: 'Bearer cron-secret-123' } }); assert.equal(r.status, 200); assert(r.json.purged.sessions >= 1);
+});
+await t('version expiry, hidden rates and duplicate', async () => {
+  await call(ratecard, { body: { cpm: 18, weeklyRate: 9000 }, headers: { cookie } });
+  let r = await call(versions, { body: { isNew: true, slug: 'rates-hidden', agency: 'Acme Media', config: { hideRates: true, ratecard: { cpm: 12 } } }, headers: { cookie } }); assert.equal(r.status, 200);
+  r = await call(render, { method: 'GET', url: '/api/render?v=rates-hidden' }); assert.equal(r.status, 200);
+  const d = JSON.parse(r.body.match(/window\.OG_DATA=(.*?);<\/script>/)[1]); assert.equal(d.ratecard.cpm, undefined); assert.equal(d.ratecard.weeklyRate, undefined); assert(!/"cpm":1[28]/.test(r.body));
+  await call(versions, { body: { isNew: true, slug: 'old-one', agency: 'Acme Media', config: { expires: '2020-01-31' } }, headers: { cookie } });
+  r = await call(render, { method: 'GET', url: '/api/render?v=old-one' }); assert.equal(r.status, 410); assert(/expired/.test(r.body));
+  await call(versions, { body: { slug: 'old-one', agency: 'Acme Media', config: { expires: '2099-12-31' } }, headers: { cookie } });
+  r = await call(render, { method: 'GET', url: '/api/render?v=old-one' }); assert.equal(r.status, 200);
+  r = await call(versions, { body: { isNew: true, slug: 'old-one', agency: 'Copy' }, headers: { cookie } }); assert.equal(r.status, 409);
+});
+globalThis.fetch = realFetch;
 
 await pool.end(); console.log(n + ' passed');

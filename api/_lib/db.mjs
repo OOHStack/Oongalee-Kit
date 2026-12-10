@@ -39,6 +39,17 @@ create table if not exists og_venues (
 create table if not exists og_versions (
   slug text primary key, agency text not null, agency_short text, client text, category text, enabled boolean not null default true,
   config jsonb not null default '{}'::jsonb, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table if not exists og_recipients (
+  token text primary key, name text, email text, company text, version text, notes text,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create index if not exists og_sessions_ref on og_sessions(ref);
+alter table og_sessions add column if not exists alerted boolean not null default false;
+alter table og_sessions add column if not exists alerted_plan boolean not null default false;
+alter table og_leads add column if not exists consent_text text;
+alter table og_leads add column if not exists consent_at timestamptz;
+alter table og_leads add column if not exists notice text;
+create table if not exists og_privacy_log (
+  id bigserial primary key, ts timestamptz not null default now(), action text not null, subject text, detail text);
 insert into og_versions (slug, agency, agency_short) select 'talon', 'Talon Canada', 'Talon' where not exists (select 1 from og_versions);
 `;
 export async function db() {

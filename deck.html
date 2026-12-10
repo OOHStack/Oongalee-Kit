@@ -2026,7 +2026,7 @@ window.OG_CONFIG={draw:{enabled:false,prize:'$100 gift card',rulesUrl:'/contest-
  let vid=LS('og_vid');if(!vid||!/^[a-z0-9-]{8,40}$/i.test(vid)){vid=uid('v');LS('og_vid',vid)}
  let sid=SS('og_sid'),lastAct=+SS('og_last')||0;if(!sid||Date.now()-lastAct>30*60e3){sid=uid('s');SS('og_sid',sid);SS('og_t0',String(Date.now()))}
  const t0=+SS('og_t0')||Date.now();
- const refIn=(qs.get('r')||qs.get('ref')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,60);if(refIn&&!LS('og_ref'))LS('og_ref',refIn);const ref=refIn||LS('og_ref')||null;
+ const refIn=(qs.get('r')||qs.get('ref')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,60);if(refIn){LS('og_ref',refIn);try{qs.delete('r');qs.delete('ref');const q2=qs.toString();history.replaceState(history.state,'',location.pathname+(q2?'?'+q2:'')+location.hash)}catch(e){}}const ref=refIn||LS('og_ref')||null;
  const rh=(()=>{try{const h=new URL(document.referrer).host;return h&&h!==location.host?h:null}catch(e){return null}})();
  let ctx={utm_source:qs.get('utm_source'),utm_medium:qs.get('utm_medium'),utm_campaign:qs.get('utm_campaign'),utm_content:qs.get('utm_content'),referrer:rh,landing:(idFromURL&&idFromURL())||'cover',viewport:innerWidth+'x'+innerHeight,lang:navigator.language,tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||'')};
  const sentCtx=SS('og_ctx_'+sid);let q=[],maxIdx=0;
@@ -2083,7 +2083,7 @@ window.OG_CONFIG={draw:{enabled:false,prize:'$100 gift card',rulesUrl:'/contest-
  /* offer once the visitor is engaged: after three slides or 40 seconds; not again for 3 days after "Not now" */
  const later=/^later:(\d+)/.exec(reg||''),canAuto=!reg||(later&&Date.now()-+later[1]>3*864e5);let shown=false;
  const maybe=()=>{if(shown||!canAuto||LS('og_reg')==='done')return;if(maxIdx>=3||Date.now()-t0>40e3){shown=true;openReg('auto')}};setInterval(maybe,3000);
- F.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(F),b=Object.fromEntries(fd);b.consent=!!fd.get('consent');b.draw=!!fd.get('draw');Object.assign(b,{vid,sid,ref});
+ F.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(F),b=Object.fromEntries(fd);b.consent=!!fd.get('consent');b.draw=!!fd.get('draw');b.consentText=b.consent?((F.querySelector('[name=consent]')||{}).parentNode||{textContent:''}).textContent.trim().slice(0,300):'';Object.assign(b,{vid,sid,ref});
   if(!b.name||!b.company||!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(b.email||'')){M.textContent='Please add your name, a valid work email and your company.';return}
   M.textContent='Saving…';try{const r=await fetch(C.register,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json().catch(()=>({}));
    if(!r.ok||!j.ok){M.textContent=j.error||'Could not save. Please try again.';return}

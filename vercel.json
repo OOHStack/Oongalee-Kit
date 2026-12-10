@@ -47,5 +47,11 @@
   },
   "regions": [
     "iad1"
+  ],
+  "crons": [
+    {
+      "path": "/api/admin/privacy?op=purge",
+      "schedule": "23 8 * * *"
+    }
   ]
 }
