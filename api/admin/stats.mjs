@@ -49,10 +49,13 @@ export default async function handler(req, res) {
         (select count(*) from og_events e where e.vid=l.vid and e.name like 'planner_%')::int planner_events
       from og_leads l where l.created_at >= $1 or exists (select 1 from og_sessions s where s.vid=l.vid and s.last_at >= $1)
       order by coalesce((select max(last_at) from og_sessions s where s.vid=l.vid), l.created_at) desc limit 500`, [P[0]]);
+    const searches = await q(`with ev as (${E}) select label q, count(*)::int n, count(distinct sid)::int sessions, min(num)::int results,
+      (select count(*) from ev x where x.name='search_select' and x.label=ev.label)::int opened
+      from ev where name='search' and label is not null group by label order by n desc limit 60`);
     const errors = await q(`with ev as (${E}) select label, value, count(*)::int n, max(ts) last from ev where name='js_error' group by 1,2 order by n desc limit 20`);
     const recent = await q(`select s.sid, s.vid, s.started_at, s.duration_ms, s.device, s.country, s.region, s.city, s.ref, s.referrer_host, s.max_index, l.name, l.company
       from og_sessions s left join og_leads l on l.vid = s.vid where ${SESS} order by s.started_at desc limit 50`);
     return send(res, 200, { ok: true, days: f.days, internal: f.internal, kpis: k, daily, slides, clicks, planner, eventsByName,
-      sources: { refs, utm, referrers }, tech: { devices, browsers, oss }, geo: { countries, regions }, when, leads, errors, recent });
+      sources: { refs, utm, referrers }, tech: { devices, browsers, oss }, geo: { countries, regions }, when, leads, errors, recent, searches });
   } catch (e) { console.error('stats', e); return send(res, 500, { ok: false, error: 'Query failed.' }); }
 }

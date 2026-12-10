@@ -214,6 +214,12 @@ await t('general deck speaks to agencies and brands; direct-client version names
   r = await call(render, { method: 'GET', url: '/api/render?v=talon' }); assert(r.body.includes('<input name="agency" value="Talon Canada"'));
 });
 
+await t('searches show in analytics with zero-result flag', async () => {
+  await call(collect, { body: { vid: 'v-search001', sid: 's-search001', events: [{ n: 'search', s: 'cover', l: 'pricing', x: 1 }, { n: 'search_select', l: 'pricing', v: 'answer: Pricing' }, { n: 'search', s: 'cover', l: 'drive thru', x: 0 }] } });
+  const j = (await call(stats, { method: 'GET', url: '/api/admin/stats', headers: { cookie } })).json;
+  const p = j.searches.find(r => r.q === 'pricing'), z = j.searches.find(r => r.q === 'drive thru'); assert.equal(p.opened, 1); assert.equal(z.results, 0);
+});
+
 globalThis.fetch = realFetch;
 
 await pool.end(); console.log(n + ' passed');
