@@ -5,7 +5,7 @@ export async function giveawaySettings(pool) { return Object.assign({}, DEFAULTS
 export const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const monthTO = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit' }).format(d).slice(0, 7);
 export const monthLabel = m => new Date(m + '-15T12:00:00Z').toLocaleDateString('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-/* one entry per email: registered, opted in, and active for at least minMinutes in that month (Toronto time) */
+/* one entry per email: registered, opted in on any device, and active for at least minMinutes in that month across all their devices (Toronto time) */
 export async function eligible(pool, month, g) {
   const minMs = Math.max(0, +g.minMinutes || 0) * 60000, ex = Math.max(0, +g.excludeWinnersMonths || 0);
   return (await pool.query(`
@@ -13,7 +13,7 @@ export async function eligible(pool, month, g) {
     act as (
       select lower(l.email) em, min(l.id) id, sum(x.duration_ms) ms, count(*) sessions
       from og_leads l join og_sessions x on x.vid = l.vid, b
-      where l.draw_entry and l.email is not null and not x.internal and x.started_at >= b.s and x.started_at < b.e and l.created_at < b.e
+      where l.email is not null and lower(l.email) in (select lower(email) from og_leads where draw_entry and email is not null) and not x.internal and x.started_at >= b.s and x.started_at < b.e and l.created_at < b.e
       group by lower(l.email) having sum(x.duration_ms) >= $2),
     won as (
       select distinct lower(l.email) em from og_draws d join og_leads l on l.id = d.lead_id

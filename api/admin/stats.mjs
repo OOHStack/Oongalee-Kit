@@ -41,14 +41,21 @@ export default async function handler(req, res) {
       src('ref'), src(`utm_source || coalesce(' / '||utm_medium,'') || coalesce(' / '||utm_campaign,'')`), src('referrer_host'), src('device'), src('browser'), src('os'), src('country'), src(`region || coalesce(', '||country,'')`)]);
     const when = await q(`select extract(dow from s.started_at at time zone 'America/Toronto')::int dow, extract(hour from s.started_at at time zone 'America/Toronto')::int h, count(*)::int n
       from og_sessions s where ${SESS} group by 1,2`);
-    const leads = await q(`select l.id, l.name, l.email, l.company, l.client, l.consent_contact, l.draw_entry, l.ref, l.created_at,
-        (select count(*) from og_sessions s where s.vid=l.vid)::int sessions,
-        (select coalesce(sum(duration_ms),0) from og_sessions s where s.vid=l.vid)::float total_ms,
-        (select max(last_at) from og_sessions s where s.vid=l.vid) last_seen,
-        (select count(distinct slide) from og_events e where e.vid=l.vid and e.name='slide_view')::int slides,
-        (select count(*) from og_events e where e.vid=l.vid and e.name like 'planner_%')::int planner_events
-      from og_leads l where l.created_at >= $1 or exists (select 1 from og_sessions s where s.vid=l.vid and s.last_at >= $1)
-      order by coalesce((select max(last_at) from og_sessions s where s.vid=l.vid), l.created_at) desc limit 500`, [P[0]]);
+    const leads = await q(`with g as (
+        select lower(email) em, max(id) id, array_agg(vid) vids, bool_or(consent_contact) consent_contact, bool_or(draw_entry) draw_entry,
+          min(created_at) created_at, count(*)::int devices_registered from og_leads where email is not null group by lower(email)),
+      t as (select array_agg(token) toks, lower(email) em from og_recipients where email is not null group by lower(email))
+      select l.id, l.name, l.email, l.company, l.client, g.consent_contact, g.draw_entry, l.ref, g.created_at, g.devices_registered,
+        (select count(*) from og_sessions s where (s.vid = any(g.vids) or s.ref = any(coalesce(t.toks,'{}'))) and not s.internal)::int sessions,
+        (select count(distinct s.vid) from og_sessions s where (s.vid = any(g.vids) or s.ref = any(coalesce(t.toks,'{}'))) and not s.internal)::int devices,
+        (select coalesce(sum(duration_ms),0) from og_sessions s where (s.vid = any(g.vids) or s.ref = any(coalesce(t.toks,'{}'))) and not s.internal)::float total_ms,
+        (select max(last_at) from og_sessions s where (s.vid = any(g.vids) or s.ref = any(coalesce(t.toks,'{}'))) and not s.internal) last_seen,
+        (select count(*) from og_sessions s where (s.vid = any(g.vids) or s.ref = any(coalesce(t.toks,'{}'))) and not s.internal and s.started_at > g.created_at)::int return_visits,
+        (select count(distinct e.slide) from og_events e join og_sessions s on s.sid=e.sid where (s.vid = any(g.vids) or s.ref = any(coalesce(t.toks,'{}'))) and e.name='slide_view')::int slides,
+        (select count(*) from og_events e join og_sessions s on s.sid=e.sid where (s.vid = any(g.vids) or s.ref = any(coalesce(t.toks,'{}'))) and e.name like 'planner_%')::int planner_events
+      from g join og_leads l on l.id = g.id left join t on t.em = g.em
+      where g.created_at >= $1 or exists (select 1 from og_sessions s where (s.vid = any(g.vids) or s.ref = any(coalesce(t.toks,'{}'))) and s.last_at >= $1)
+      order by last_seen desc nulls last limit 500`, [P[0]]);
     const searches = await q(`with ev as (${E}) select label q, count(*)::int n, count(distinct sid)::int sessions, min(num)::int results,
       (select count(*) from ev x where x.name='search_select' and x.label=ev.label)::int opened
       from ev where name='search' and label is not null group by label order by n desc limit 60`);

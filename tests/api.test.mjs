@@ -220,6 +220,37 @@ await t('searches show in analytics with zero-result flag', async () => {
   const p = j.searches.find(r => r.q === 'pricing'), z = j.searches.find(r => r.q === 'drive thru'); assert.equal(p.opened, 1); assert.equal(z.results, 0);
 });
 
+await t('return visits: alert after sign-up, merged across devices by email', async () => {
+  await call(recipients, { body: { op: 'alerts', webhook: 'https://hooks.slack.com/services/T/B/x', onOpen: true, onPlanner: true, onSignup: false, onLeadReturn: true }, headers: { cookie } });
+  sent.length = 0; const A = 'v-laptop0001', B = 'v-phone00001';
+  await call(collect, { body: { vid: A, sid: 's-lap000001', events: [{ n: 'slide_view', s: 'cover', i: 0 }] } });
+  await call(register, { body: { vid: A, sid: 's-lap000001', name: 'Jordan Lee', email: 'jordan@brand.ca', company: 'Brand Co', consent: true, draw: true } });
+  await call(collect, { body: { vid: A, sid: 's-lap000001', events: [{ n: 'slide_view', s: 'network', i: 5 }] } });
+  assert.equal(sent.length, 0, 'no alert in the visit they signed up in');
+  await pool.query("update og_leads set created_at = now() - interval '10 days' where vid=$1", [A]);
+  await pool.query("update og_sessions set started_at = now() - interval '10 days 1 hour', last_at = now() - interval '10 days' where sid='s-lap000001'");
+  await call(collect, { body: { vid: A, sid: 's-lap000002', events: [{ n: 'slide_view', s: 'cover', i: 0 }] } });
+  await call(collect, { body: { vid: A, sid: 's-lap000002', events: [{ n: 'slide_view', s: 'planner', i: 28 }] } });
+  assert.equal(sent.length, 1); assert(/Jordan Lee \(Brand Co\) is back in the Oongalee deck\. Visit 2, last here 10 days ago/.test(sent[0].body.text), sent[0].body.text);
+  /* second device: anonymous first, then signs up again with the same email */
+  await call(collect, { body: { vid: B, sid: 's-pho000001', events: [{ n: 'slide_view', s: 'cover', i: 0 }] } });
+  await call(register, { body: { vid: B, sid: 's-pho000001', name: 'Jordan Lee', email: 'JORDAN@brand.ca', company: 'Brand Co', consent: false, draw: false } });
+  assert.equal(sent.length, 1);
+  await call(collect, { body: { vid: B, sid: 's-pho000002', events: [{ n: 'slide_view', s: 'cover', i: 0 }] } });
+  assert.equal(sent.length, 2); assert(/Visit 4/.test(sent[1].body.text), sent[1].body.text);
+  const j = (await call(stats, { method: 'GET', url: '/api/admin/stats', headers: { cookie } })).json;
+  const rows = j.leads.filter(l => l.email === 'jordan@brand.ca'); assert.equal(rows.length, 1);
+  assert.equal(rows[0].devices, 2); assert.equal(rows[0].sessions, 4); assert.equal(rows[0].return_visits, 3); assert.equal(rows[0].consent_contact, true); assert.equal(rows[0].draw_entry, true);
+  const tl = (await call(timeline, { method: 'GET', url: '/api/admin/timeline?lead=' + rows[0].id, headers: { cookie } })).json;
+  assert.equal(tl.sessions.length, 4); assert.equal(tl.devices, 2); assert.equal(tl.lead.devices, 2); assert.equal(tl.lead.consent_contact, true);
+  /* withdrawing consent covers every device */
+  await call(privacy, { body: { op: 'withdraw', leadId: rows[0].id }, headers: { cookie } });
+  assert.equal((await pool.query("select count(*)::int n from og_leads where lower(email)='jordan@brand.ca' and consent_contact")).rows[0].n, 0);
+  /* turning the alert off stops it */
+  await call(recipients, { body: { op: 'alerts', onOpen: true, onLeadReturn: false }, headers: { cookie } });
+  await call(collect, { body: { vid: B, sid: 's-pho000003', events: [{ n: 'slide_view', s: 'cover', i: 0 }] } }); assert.equal(sent.length, 2);
+});
+
 globalThis.fetch = realFetch;
 
 await pool.end(); console.log(n + ' passed');

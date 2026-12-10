@@ -39,7 +39,8 @@ export default async function handler(req, res) {
       return out ? send(res, 200, { ok: true, erased: out }) : send(res, 404, { ok: false, error: 'Not found.' });
     }
     if (b.op === 'withdraw') {
-      const l = (await pool.query('update og_leads set consent_contact=false, consent_at=null, updated_at=now() where id=$1 returning email', [+b.leadId || 0])).rows[0];
+      const l = (await pool.query(`update og_leads set consent_contact=false, consent_at=null, updated_at=now()
+        where lower(email) = (select lower(email) from og_leads where id=$1) or id=$1 returning email`, [+b.leadId || 0])).rows[0];
       if (!l) return send(res, 404, { ok: false });
       await logPrivacy(pool, 'consent_withdrawn', hashEmail(l.email), 'recorded by admin');
       return send(res, 200, { ok: true });

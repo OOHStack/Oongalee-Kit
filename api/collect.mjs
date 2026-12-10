@@ -2,6 +2,7 @@
 import { db } from './_lib/db.mjs';
 import { send, readJson, sameOrigin, str, cookies } from './_lib/http.mjs';
 import { alertSettings, postAlert, who, plain, siteUrl } from './_lib/alerts.mjs';
+import { personScope } from './_lib/person.mjs';
 const ID = /^[a-z0-9-]{8,40}$/i, NAME = /^[a-z][a-z0-9_]{1,31}$/;
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headlesschrome|lighthouse|pingdom|monitor/i;
 function ua(s = '') {
@@ -35,7 +36,7 @@ export default async function handler(req, res) {
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
       on conflict (sid) do update set last_at = now(), duration_ms = greatest(og_sessions.duration_ms, excluded.duration_ms),
         max_index = greatest(og_sessions.max_index, excluded.max_index), internal = og_sessions.internal or excluded.internal
-      returning internal, ref, version, city, region, device`,
+      returning internal, ref, version, city, region, device, started_at`,
       [sid, vid, str(body.ref, 80), str(c.utm_source, 80), str(c.utm_medium, 80), str(c.utm_campaign, 120), str(c.utm_content, 120), str(c.referrer, 120), str(c.landing, 40),
        u.device, u.os, u.browser, str(c.viewport, 20), str(c.lang, 20), str(c.tz, 40),
        hdr(req, 'x-vercel-ip-country'), hdr(req, 'x-vercel-ip-country-region'), hdr(req, 'x-vercel-ip-city'),
@@ -55,6 +56,7 @@ export default async function handler(req, res) {
     }
     await client.query('commit');
     if (sess && sess.ref && !sess.internal) await recipientAlerts(pool, req, sid, sess, rows).catch(e => console.error('alert', e.message));
+    if (sess && !sess.internal) await returnAlert(pool, req, sid, vid, sess).catch(e => console.error('return alert', e.message));
     return send(res, 200, { ok: true, n: rows.length });
   } catch (e) {
     await client.query('rollback').catch(() => {});
@@ -82,4 +84,21 @@ async function recipientAlerts(pool, req, sid, sess, rows) {
     const claim = await pool.query('update og_sessions set alerted_plan=true where sid=$1 and not alerted_plan returning sid', [sid]);
     if (claim.rowCount) await postAlert(a.webhook, `${who(rec)} is building a plan in the Oongalee planner right now. ${admin}`);
   }
+}
+
+/* Someone who signed up comes back for a new visit (on any device tied to their email). Once per visit; a personal-link alert for the same visit takes its place. */
+const since = ms => { const d = Math.round(ms / 864e5); if (d < 1) { const h = Math.round(ms / 36e5); return h <= 1 ? 'within the last hour' : h + ' hours ago'; } if (d < 14) return d === 1 ? 'yesterday' : d + ' days ago'; if (d < 60) return Math.round(d / 7) + ' weeks ago'; return Math.round(d / 30) + ' months ago'; };
+async function returnAlert(pool, req, sid, vid, sess) {
+  const a = await alertSettings(pool);
+  if (!a || a.onLeadReturn === false) return;
+  const P = await personScope(pool, { vid });
+  if (!P.emails.length) return;
+  const rows = (await pool.query('select name, company, created_at from og_leads where lower(email) = any($1) order by created_at', [P.emails])).rows;
+  if (!rows.length || new Date(rows[0].created_at) >= new Date(sess.started_at)) return;
+  const claim = await pool.query('update og_sessions set alerted=true where sid=$1 and not alerted returning sid', [sid]);
+  if (!claim.rowCount) return;
+  const prev = (await pool.query(`select count(*)::int n, max(last_at) last from og_sessions where (vid = any($1) or ref = any($2)) and not internal and sid <> $3`, [P.vids, P.tokens, sid])).rows[0];
+  const latest = rows[rows.length - 1], where = [sess.city, sess.region].filter(Boolean).map(plain).join(', ');
+  const signed = new Date(rows[0].created_at).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', timeZone: 'America/Toronto' });
+  await postAlert(a.webhook, `${who(latest)} is back in the Oongalee deck${sess.version ? ' (/' + plain(sess.version) + ')' : ''}. Visit ${prev.n + 1}${prev.last ? ', last here ' + since(Date.now() - new Date(prev.last)) : ''}. Signed up ${signed}${where ? ' · ' + where : ''}${sess.device ? ' · ' + plain(sess.device) : ''}. ${siteUrl(req)}/admin`);
 }
