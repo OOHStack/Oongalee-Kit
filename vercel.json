@@ -1,0 +1,31 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/:slide(at-a-glance|part-1|partners|occasion|network|audiences|audience-intelligence|part-2|compare|where-it-fits|direct-or-programmatic|part-3|options|mobile-response|interactive|checkout|live-sports|bespoke-creative|social-repurposing|category-ownership|adidas|michelob-ultra|part-4|calendar|sports-calendar|briefs|part-5|planner|how-to-buy|buying-guidelines|measurement|creative-specs|next-steps)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(lib|img|fonts|media)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
+    }
+  ]
+}
