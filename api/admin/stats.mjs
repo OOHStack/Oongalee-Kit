@@ -1,9 +1,10 @@
 import { db } from '../_lib/db.mjs';
-import { send, isAdmin } from '../_lib/http.mjs';
+import { send, requireAdmin } from '../_lib/http.mjs';
 import { filters, SESS } from '../_lib/filters.mjs';
 import { PEOPLE_STATS, PEOPLE_SELECT, PEOPLE_JOINS } from '../_lib/person.mjs';
 export default async function handler(req, res) {
-  if (!isAdmin(req)) return send(res, 401, { ok: false, error: 'Sign in required.' });
+  const ADM = await requireAdmin(req);
+  if (!ADM) return send(res, 401, { ok: false, error: 'Sign in required.' });
   const pool = await db().catch(e => { console.error(e.message); return null; });
   if (!pool) return send(res, 503, { ok: false, error: 'The analytics database is not connected yet.' });
   const f = filters(req), P = f.params;

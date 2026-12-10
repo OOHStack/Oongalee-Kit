@@ -1,6 +1,6 @@
 /* Privacy tools: delete a person's data, withdraw contact consent, consent and deletion log, retention purge. */
 import { db } from '../_lib/db.mjs';
-import { send, readJson, isAdmin, sameOrigin, safeEqual } from '../_lib/http.mjs';
+import { send, readJson, requireAdmin, sameOrigin, safeEqual } from '../_lib/http.mjs';
 import { erasePerson, logPrivacy, hashEmail } from '../_lib/erase.mjs';
 const csv = rows => {
   if (!rows.length) return 'no records\n';
@@ -21,7 +21,8 @@ export default async function handler(req, res) {
   const u = new URL(req.url, 'http://x'), op = u.searchParams.get('op');
   /* Vercel cron sends "Authorization: Bearer $CRON_SECRET" */
   const cron = op === 'purge' && process.env.CRON_SECRET && safeEqual(req.headers.authorization || '', 'Bearer ' + process.env.CRON_SECRET);
-  if (!cron && !isAdmin(req)) return send(res, 401, { ok: false });
+  const ADM = cron ? { uid: 0, name: 'Scheduled job' } : await requireAdmin(req);
+  if (!ADM) return send(res, 401, { ok: false });
   const pool = await db().catch(() => null);
   if (!pool) return send(res, 503, { ok: false, error: 'The database is not connected yet.' });
   if (req.method === 'GET' && op === 'purge') return send(res, 200, { ok: true, purged: await purge(pool) });

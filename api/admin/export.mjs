@@ -1,5 +1,5 @@
 import { db } from '../_lib/db.mjs';
-import { send, isAdmin } from '../_lib/http.mjs';
+import { send, requireAdmin } from '../_lib/http.mjs';
 import { filters, SESS } from '../_lib/filters.mjs';
 const csv = rows => {
   if (!rows.length) return '';
@@ -8,7 +8,8 @@ const csv = rows => {
   return [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n');
 };
 export default async function handler(req, res) {
-  if (!isAdmin(req)) return send(res, 401, 'Sign in required.');
+  const ADM = await requireAdmin(req);
+  if (!ADM) return send(res, 401, 'Sign in required.');
   const pool = await db().catch(() => null);
   if (!pool) return send(res, 503, 'Database not connected.');
   const f = filters(req), type = f.u.searchParams.get('type');

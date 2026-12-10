@@ -1,6 +1,6 @@
 /* People: a light contact book: who they are, where they work, their clients, notes, and what they did in the deck. */
 import { db } from '../_lib/db.mjs';
-import { send, readJson, isAdmin, sameOrigin, str } from '../_lib/http.mjs';
+import { send, readJson, requireAdmin, sameOrigin, str } from '../_lib/http.mjs';
 import { STAGES, KINDS, PEOPLE_STATS, PEOPLE_SELECT, PEOPLE_JOINS, personScope } from '../_lib/person.mjs';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i, NOTE_KINDS = ['note', 'call', 'email', 'meeting'];
 const STAGE_LABEL = { new: 'New', contacted: 'Contacted', meeting: 'Meeting booked', proposal: 'Proposal sent', won: 'Won', lost: 'Lost', nurture: 'Nurture' };
@@ -19,7 +19,8 @@ async function list(pool) {
   return (await pool.query(`with ${PEOPLE_STATS} select ${PEOPLE_SELECT} from og_people p ${PEOPLE_JOINS} order by coalesce(sa.last_active, p.updated_at) desc limit 3000`)).rows;
 }
 export default async function handler(req, res) {
-  if (!isAdmin(req)) return send(res, 401, { ok: false });
+  const ADM = await requireAdmin(req);
+  if (!ADM) return send(res, 401, { ok: false });
   const pool = await db().catch(() => null);
   if (!pool) return send(res, 503, { ok: false, error: 'The database is not connected yet.' });
   const u = new URL(req.url, 'http://x');
@@ -96,7 +97,7 @@ export default async function handler(req, res) {
     if (b.op === 'note') {
       const body = str(b.body, 4000);
       if (!body) return send(res, 400, { ok: false, error: 'Write the note first.' });
-      const n = (await pool.query('insert into og_notes (person_id, kind, body) values ($1,$2,$3) returning *', [id, NOTE_KINDS.includes(b.kind) ? b.kind : 'note', body])).rows[0];
+      const n = (await pool.query('insert into og_notes (person_id, kind, body, author) values ($1,$2,$3,$4) returning *', [id, NOTE_KINDS.includes(b.kind) ? b.kind : 'note', body, ADM.name])).rows[0];
       await pool.query('update og_people set updated_at=now() where id=$1', [id]);
       return send(res, 200, { ok: true, note: n });
     }

@@ -1,4 +1,6 @@
-import { send, readJson, safeEqual, makeToken, isSecure, sameOrigin } from '../_lib/http.mjs';
+/* Sign in: the main account with the main password, or a team account with email and password. */
+import { send, readJson, safeEqual, makeToken, isSecure, sameOrigin, checkPassword } from '../_lib/http.mjs';
+import { db } from '../_lib/db.mjs';
 const tries = new Map();
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { ok: false });
@@ -11,11 +13,19 @@ export default async function handler(req, res) {
   if (t.n >= 10) return send(res, 429, { ok: false, error: 'Too many attempts. Try again in 15 minutes.' });
   let b; try { b = await readJson(req, 2048); } catch { return send(res, 400, { ok: false }); }
   await new Promise(r => setTimeout(r, 350));
-  if (!b || typeof b.password !== 'string' || !safeEqual(b.password, pw)) { t.n++; tries.set(ip, t); return send(res, 401, { ok: false, error: 'Incorrect password.' }); }
+  const email = typeof b?.email === 'string' ? b.email.trim().toLowerCase() : '', password = typeof b?.password === 'string' ? b.password : '';
+  let uid = null;
+  if (!email) { if (password && safeEqual(password, pw)) uid = 0; }
+  else {
+    const pool = await db().catch(() => null);
+    const u = pool ? (await pool.query('select id, pw_hash, disabled from og_admins where email=$1', [email])).rows[0] : null;
+    if (u && !u.disabled && checkPassword(password, u.pw_hash)) { uid = +u.id; await pool.query('update og_admins set last_login=now() where id=$1', [uid]); }
+  }
+  if (uid == null) { t.n++; tries.set(ip, t); return send(res, 401, { ok: false, error: email ? 'Incorrect email or password.' : 'Incorrect password.' }); }
   tries.delete(ip);
   const sec2 = isSecure(req) ? '; Secure' : '';
   res.setHeader('Set-Cookie', [
-    `og_admin=${makeToken(7)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${7 * 86400}${sec2}`,
+    `og_admin=${makeToken(7, uid)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${7 * 86400}${sec2}`,
     `og_internal=1; Path=/; SameSite=Lax; Max-Age=${365 * 86400}${sec2}`
   ]);
   return send(res, 200, { ok: true });

@@ -1,12 +1,13 @@
 /* Monthly giveaway: settings, eligible entries, the draw, and the winners tracker. */
 import crypto from 'node:crypto';
 import { db } from '../_lib/db.mjs';
-import { send, readJson, isAdmin, sameOrigin, str } from '../_lib/http.mjs';
+import { send, readJson, requireAdmin, sameOrigin, str } from '../_lib/http.mjs';
 import { setSetting } from '../_lib/settings.mjs';
 import { giveawaySettings, eligible, MONTH, monthTO, shortName } from '../_lib/giveaway.mjs';
 const STATUS = ['drawn', 'contacted', 'skill_passed', 'prize_sent', 'void'];
 export default async function handler(req, res) {
-  if (!isAdmin(req)) return send(res, 401, { ok: false });
+  const ADM = await requireAdmin(req);
+  if (!ADM) return send(res, 401, { ok: false });
   const pool = await db().catch(() => null);
   if (!pool) return send(res, 503, { ok: false, error: 'The database is not connected yet.' });
   const u = new URL(req.url, 'http://x'), g = await giveawaySettings(pool);

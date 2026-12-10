@@ -1,9 +1,10 @@
 /* one person's visits and event timeline: everything tied to the same email across devices and their personal link */
 import { db } from '../_lib/db.mjs';
-import { send, isAdmin } from '../_lib/http.mjs';
+import { send, requireAdmin } from '../_lib/http.mjs';
 import { personScope, personLead } from '../_lib/person.mjs';
 export default async function handler(req, res) {
-  if (!isAdmin(req)) return send(res, 401, { ok: false });
+  const ADM = await requireAdmin(req);
+  if (!ADM) return send(res, 401, { ok: false });
   const pool = await db().catch(() => null);
   if (!pool) return send(res, 503, { ok: false });
   const u = new URL(req.url, 'http://x');

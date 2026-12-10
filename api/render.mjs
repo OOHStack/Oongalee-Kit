@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db } from './_lib/db.mjs';
 import { points } from './_lib/inventory.mjs';
-import { getSetting, validSlug, isExpired } from './_lib/settings.mjs';
+import { getSetting, validSlug, isExpired, contactEmail, DEFAULT_CONTACT } from './_lib/settings.mjs';
+import { privacyPage } from './_lib/privacy-page.mjs';
+import { siteUrl } from './_lib/alerts.mjs';
 import { giveawaySettings, rulesPage, DEFAULTS as GDEF } from './_lib/giveaway.mjs';
 let TPL = null;
 const tpl = () => TPL || (TPL = fs.readFileSync(path.join(process.cwd(), 'deck.html'), 'utf8'));
@@ -42,8 +44,13 @@ export default async function handler(req, res) {
   const vslug = (u.searchParams.get('v') || '').toLowerCase();
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  const data = { base: '', inventory: null, ratecard: null, version: null, giveaway: null };
+  const data = { base: '', inventory: null, ratecard: null, version: null, giveaway: null, contact: DEFAULT_CONTACT };
   const pool = await db().catch(e => { console.error('render db', e.message); return null; });
+  if (u.searchParams.get('page') === 'privacy') {
+    const c = pool ? await contactEmail(pool).catch(() => DEFAULT_CONTACT) : DEFAULT_CONTACT;
+    res.statusCode = 200; res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
+    return res.end(privacyPage(c));
+  }
   if (u.searchParams.get('page') === 'rules') {
     const g = pool ? await giveawaySettings(pool).catch(() => GDEF) : GDEF;
     res.statusCode = 200; res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
@@ -59,6 +66,7 @@ export default async function handler(req, res) {
           data.inventory.points = points(rows.map(r => ({ lat: r.lat, lon: r.lon, province: r.province, city: r.city })));
         }
       }
+      data.contact = await contactEmail(pool);
       const g = await giveawaySettings(pool);
       if (g.enabled && g.sponsor && g.contact) data.giveaway = { prize: g.prize, minMinutes: g.minMinutes, rulesUrl: '/contest-rules' };
       if (rc && rc.showInDeck !== false) data.ratecard = { cpm: rc.cpm, weeklyRate: rc.weeklyRate, thresholds: rc.thresholds || {}, asOf: rc.asOf, premiumNote: rc.premiumNote };
@@ -74,6 +82,8 @@ export default async function handler(req, res) {
         if (c.hideRates) data.ratecard = data.ratecard ? { thresholds: data.ratecard.thresholds || {}, hidden: true } : null;
         else if (o.cpm || o.weeklyRate) data.ratecard = Object.assign({ thresholds: {} }, data.ratecard || {}, { cpm: o.cpm || (data.ratecard && data.ratecard.cpm) || null, weeklyRate: o.weeklyRate || (data.ratecard && data.ratecard.weeklyRate) || null, custom: true });
       }
+      /* the general deck is public: it never carries the CPM or package rate, only the investment tiers */
+      if (!data.version && data.ratecard) data.ratecard = { thresholds: data.ratecard.thresholds || {}, hidden: true };
     } catch (e) { console.error('render data', e.message); }
   } else if (vslug) { res.statusCode = 503; res.setHeader('Cache-Control', 'no-store'); return res.end(page404()); }
   let html = tpl();
@@ -83,7 +93,13 @@ export default async function handler(req, res) {
     html = html.replace(/<section class="page" id="([a-z0-9]+)"/g, (m, id) => hide.has(id) ? m + ' hidden' : m);
   }
   const json = JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
-  html = html.replace('<head>', '<head>\n<base href="/">').replace('<script src="lib/gsap.min.js"></script>', `<script>window.OG_DATA=${json};</script>\n<script src="lib/gsap.min.js"></script>`);
+  /* link previews for email, Slack, LinkedIn and messages */
+  const at = (s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])));
+  const V = data.version, site = siteUrl(req) || 'https://oongalee-kit.vercel.app';
+  const ogTitle = V ? `Oongalee × ${V.kind === 'direct' ? V.agency : V.agency + (V.client ? ' · ' + V.client : '')}` : 'Oongalee · Planning and buying guide';
+  const ogDesc = V ? `Prepared for ${V.agency}${V.kind !== 'direct' && V.client ? ' and ' + V.client : ''}. Plan, price and build tabletop screen campaigns in restaurants and bars across Canada.` : 'Tabletop screens in restaurants and bars across Canada. Plan, price and build campaigns, for agencies and brands.';
+  const meta = `<meta name="description" content="${at(ogDesc)}">\n<meta property="og:type" content="website">\n<meta property="og:site_name" content="Oongalee">\n<meta property="og:title" content="${at(ogTitle)}">\n<meta property="og:description" content="${at(ogDesc)}">\n<meta property="og:url" content="${at(site + (data.base || '/'))}">\n<meta property="og:image" content="${at(site)}/img/og.jpg">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="An Oongalee tabletop screen on a restaurant table">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:title" content="${at(ogTitle)}">\n<meta name="twitter:description" content="${at(ogDesc)}">\n<meta name="twitter:image" content="${at(site)}/img/og.jpg">`;
+  html = html.replace('<head>', '<head>\n<base href="/">\n' + meta).replace('<script src="lib/gsap.min.js"></script>', `<script>window.OG_DATA=${json};</script>\n<script src="lib/gsap.min.js"></script>`);
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
   res.statusCode = 200;
   return res.end(html);

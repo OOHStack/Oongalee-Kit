@@ -1005,7 +1005,7 @@ html.isfs .brand,html.menu-open .brand{opacity:0;visibility:hidden;pointer-event
 <label class="full2">Notes<textarea name="notes" rows="2" placeholder="Objectives, markets, audiences, timing, creative you already have"></textarea></label>
 <div class="full bfa"><button type="submit" class="bfgo">Send brief</button><p class="bfm" id="bfMsg" role="status" aria-live="polite"></p></div>
 </form>
-<div class="bfdone" id="bfDone" hidden><p class="lab">Brief ready</p><h3>Thanks, <span id="bfWho"></span>.</h3><p class="d" style="margin:.3em 0 1em">Open it in your email app to send, or copy the brief and send it to your Oongalee contact.</p>
+<div class="bfdone" id="bfDone" hidden><p class="lab" id="bfLab">Brief ready</p><h3>Thanks, <span id="bfWho"></span>.</h3><p class="d" style="margin:.3em 0 1em" id="bfTxt">Open it in your email app to send, or copy the brief and send it to your Oongalee contact.</p>
 <textarea id="bfOut" readonly rows="6" aria-label="Brief summary"></textarea><div class="bfa" style="margin-top:.8em"><a class="bfgo" id="bfMail" target="_blank" rel="noopener">Open in email</a><button type="button" class="bfsec" id="bfCopy">Copy brief</button><button type="button" class="bfsec" id="bfEdit">Edit</button></div></div>
 </div></div>
 <div class="foot"><span>Your details are only used to respond to this brief.</span><span class="pg"></span></div>
@@ -1968,8 +1968,8 @@ function fadeSwap(el,html,after){if(calm){el.innerHTML=html;after&&after();retur
 })();
 
 
-/* closing brief form: builds an email the client sends to Oongalee; set BRIEF_TO to the inbox that should receive briefs */
-(function(){const BRIEF_TO='',F=$('#bf');if(!F)return;
+/* closing brief form: on the hosted site it is saved to the admin inbox (and Slack); an email copy can also go to the team inbox set in the admin */
+(function(){const BRIEF_TO=(OGD&&OGD.contact)||'',F=$('#bf');if(!F)return;
  const STRAT=['Add to an OOH plan','Extend social or video','Own a live sports moment','Checkout sponsorship','Regional push','National reach','Not sure yet'];
  $('#bfStrat').innerHTML=STRAT.map((t,i)=>`<label><input type="checkbox" name="strategy" value="${t}"><span>${t}</span></label>`).join('');
  const val=n=>(F.elements[n].value||'').trim();
@@ -1978,14 +1978,26 @@ function fadeSwap(el,html,after){if(calm){el.innerHTML=html;after&&after();retur
   const rows=[['Name',val('name')],['Email',val('email')],['Phone',val('phone')],['Agency',val('agency')],['Brand',val('client')],['Campaign',val('campaign')],['Flight dates',fl],['Buying strategy',st],['Approx. budget',val('budget')],['Notes',val('notes')]];
   return 'New Oongalee brief\n\n'+rows.filter(r=>r[1]).map(r=>r[0]+': '+r[1]).join('\n')}
  F.querySelectorAll('input[required]').forEach(i=>i.addEventListener('input',()=>i.removeAttribute('aria-invalid')));
- F.addEventListener('submit',e=>{e.preventDefault();const bad=[...F.querySelectorAll('input[required]')].filter(i=>!i.value.trim()||!i.checkValidity());
+ F.addEventListener('submit',async e=>{e.preventDefault();const bad=[...F.querySelectorAll('input[required]')].filter(i=>!i.value.trim()||!i.checkValidity());
   F.querySelectorAll('input[required]').forEach(i=>i.setAttribute('aria-invalid',bad.includes(i)));
   if(bad.length){$('#bfMsg').textContent='Please add your '+bad.map(i=>i.name==='email'&&i.value?'a valid email':i.name).join(', ')+'.';bad[0].focus();return}
   if(val('start')&&val('end')&&val('end')<val('start')){$('#bfMsg').textContent='The flight end date is before the start date.';F.elements.end.focus();return}
   $('#bfMsg').textContent='';const t=text(),sub='Oongalee brief: '+val('client')+(val('campaign')?' · '+val('campaign'):'');
   const href='mailto:'+encodeURIComponent(BRIEF_TO)+'?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(t);
-  $('#bfOut').value=t;$('#bfWho').textContent=val('name').split(' ')[0];$('#bfMail').href=href;F.hidden=true;$('#bfDone').hidden=false;
-  $('#bfMail').focus()});
+  let sent=false;
+  if(PATH_MODE){const go=F.querySelector('.bfgo');go.disabled=true;$('#bfMsg').textContent='Sending…';
+   const LSg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},SSg=k=>{try{return sessionStorage.getItem(k)}catch(e){return null}};
+   const body={name:val('name'),email:val('email'),phone:val('phone'),agency:val('agency'),client:val('client'),campaign:val('campaign'),start:val('start'),end:val('end'),budget:val('budget'),notes:val('notes'),
+    strategy:[...F.querySelectorAll('[name=strategy]:checked')].map(x=>x.value),vid:LSg('og_vid'),sid:SSg('og_sid'),ref:LSg('og_ref'),version:OGV?OGV.slug:undefined};
+   try{const r=await fetch('/api/brief',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok)sent=true;else if(r.status===400){$('#bfMsg').textContent=j.error||'Please check the form.';go.disabled=false;return}}catch(err){}
+   go.disabled=false;$('#bfMsg').textContent='';if(window.ogTrack)window.ogTrack(sent?'brief_sent':'brief_ready',{s:'close'})}
+  $('#bfOut').value=t;$('#bfWho').textContent=val('name').split(' ')[0];$('#bfMail').href=href;
+  $('#bfLab').textContent=sent?'Brief sent':'Brief ready';
+  $('#bfTxt').textContent=sent?'Your brief is with the Oongalee team, and they’ll reply by email.'+(BRIEF_TO?' Want it in your own inbox too? Send it by email or copy it.':''):'Open it in your email app to send, or copy the brief and send it to '+BRIEF_TO+'.';
+  $('#bfMail').textContent=sent?'Also send by email':'Open in email';$('#bfMail').hidden=!BRIEF_TO;F.hidden=true;$('#bfDone').hidden=false;
+  if(!BRIEF_TO&&!sent)$('#bfTxt').textContent='Copy the brief and send it to your Oongalee contact.';
+  ($('#bfMail').hidden?$('#bfCopy'):$('#bfMail')).focus()});
  $('#bfCopy').addEventListener('click',async()=>{const o=$('#bfOut');try{await navigator.clipboard.writeText(o.value);$('#bfCopy').textContent='Copied'}catch(err){o.focus();o.select();$('#bfCopy').textContent='Press Ctrl+C to copy'}setTimeout(()=>$('#bfCopy').textContent='Copy brief',2500)});
  $('#bfEdit').addEventListener('click',()=>{$('#bfDone').hidden=true;F.hidden=false;F.elements.name.focus()});
 })();

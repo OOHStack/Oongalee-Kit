@@ -61,6 +61,11 @@ create table if not exists og_questions (
   id bigserial primary key, created_at timestamptz not null default now(), vid text, sid text, slide text, version text, ref text,
   name text, email text, company text, question text not null, status text not null default 'open', notes text, answered_at timestamptz, internal boolean not null default false);
 create index if not exists og_questions_created on og_questions(created_at);
+alter table og_questions add column if not exists kind text not null default 'question';
+alter table og_questions add column if not exists data jsonb;
+create table if not exists og_admins (
+  id bigserial primary key, email text unique not null, name text, pw_hash text not null, created_at timestamptz not null default now(),
+  last_login timestamptz, disabled boolean not null default false, must_change boolean not null default true);
 create table if not exists og_people (
   id bigserial primary key, name text, email text, company text, title text, phone text, kind text, stage text not null default 'new',
   tags text[] not null default '{}', next_step text, next_date date, owner text,
@@ -69,6 +74,7 @@ create table if not exists og_person_emails (email text primary key, person_id b
 create index if not exists og_person_emails_p on og_person_emails(person_id);
 create table if not exists og_notes (id bigserial primary key, person_id bigint not null, ts timestamptz not null default now(), kind text not null default 'note', body text not null);
 create index if not exists og_notes_p on og_notes(person_id);
+alter table og_notes add column if not exists author text;
 alter table og_leads add column if not exists person_id bigint;
 alter table og_recipients add column if not exists person_id bigint;
 alter table og_questions add column if not exists person_id bigint;

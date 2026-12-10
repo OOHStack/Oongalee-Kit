@@ -2,12 +2,13 @@
 import assert from 'node:assert';
 import { Readable } from 'node:stream';
 process.env.ADMIN_PASSWORD = 'test-pass-123'; process.env.ADMIN_SESSION_SECRET = 'x'.repeat(40);
+process.env.CONTACT_EMAIL = 'team@example.com';
 if (!process.env.DATABASE_URL) { console.log('skip api tests: no DATABASE_URL'); process.exit(0); }
 const collect = (await import('../api/collect.mjs')).default, register = (await import('../api/register.mjs')).default;
 const login = (await import('../api/admin/login.mjs')).default, stats = (await import('../api/admin/stats.mjs')).default;
 const timeline = (await import('../api/admin/timeline.mjs')).default, exp = (await import('../api/admin/export.mjs')).default;
 const { getPool } = await import('../api/_lib/db.mjs');
-const people = (await import('../api/admin/people.mjs')).default;
+const people = (await import('../api/admin/people.mjs')).default, brief = (await import('../api/brief.mjs')).default, team = (await import('../api/admin/team.mjs')).default, me = (await import('../api/admin/me.mjs')).default;
 const giveaway = (await import('../api/admin/giveaway.mjs')).default, ask = (await import('../api/ask.mjs')).default, questions = (await import('../api/admin/questions.mjs')).default;
 const recipients = (await import('../api/admin/recipients.mjs')).default, privacy = (await import('../api/admin/privacy.mjs')).default;
 const inventory = (await import('../api/admin/inventory.mjs')).default, ratecard = (await import('../api/admin/ratecard.mjs')).default, versions = (await import('../api/admin/versions.mjs')).default, render = (await import('../api/render.mjs')).default;
@@ -20,7 +21,7 @@ const call = async (h, { method = 'POST', url = '/', body, headers = {} } = {}) 
   await h(req, res); let j = null; try { j = JSON.parse(out.body) } catch {} return { ...out, json: j };
 };
 let n = 0; const t = async (name, f) => { try { await f(); n++; console.log('ok  ', name) } catch (e) { console.log('FAIL', name, e.message); process.exitCode = 1 } };
-const pool = getPool(); await pool.query('drop table if exists og_events, og_sessions, og_visitors, og_leads, og_settings, og_venues, og_versions, og_recipients, og_privacy_log, og_draws, og_questions, og_people, og_person_emails, og_notes');
+const pool = getPool(); await pool.query('drop table if exists og_events, og_sessions, og_visitors, og_leads, og_settings, og_venues, og_versions, og_recipients, og_privacy_log, og_draws, og_questions, og_people, og_person_emails, og_notes, og_admins');
 const vid = 'v-' + Math.random().toString(36).slice(2, 12), sid = 's-' + Math.random().toString(36).slice(2, 12), now = Date.now();
 await t('collect rejects GET and bad ids', async () => { assert.equal((await call(collect, { method: 'GET' })).status, 405); assert.equal((await call(collect, { body: { vid: 'x', sid: 'y' } })).status, 400) });
 await t('collect rejects cross-origin', async () => { assert.equal((await call(collect, { body: { vid, sid }, headers: { origin: 'https://evil.example' } })).status, 403) });
@@ -357,6 +358,50 @@ await t('people: client backfill runs once and never re-adds a removed client', 
   await call(people, { body: { op: 'update', id: pid, clients: '' }, headers: { cookie } });
   await pool.query(BACKFILL);
   assert.deepEqual((await pool.query('select clients from og_people where id=$1', [pid])).rows[0].clients, []);
+});
+
+await t('briefs: saved to the inbox, linked to the person, Slack alert', async () => {
+  await call(recipients, { body: { op: 'alerts', webhook: 'https://hooks.slack.com/services/T/B/x', onQuestion: true }, headers: { cookie } });
+  sent.length = 0;
+  assert.equal((await call(brief, { body: { name: 'Lee', email: 'bad', client: 'Uber' } })).status, 400);
+  assert.equal((await call(brief, { body: { name: 'Lee Park', email: 'lee@agency.ca', client: 'Uber', start: '2027-03-01', end: '2027-02-01' } })).status, 400);
+  const r = await call(brief, { body: { vid: 'v-brief00001', name: 'Lee Park', email: 'Lee@Agency.ca', agency: 'Agency Three', client: 'Uber Eats', campaign: 'Spring push', start: '2027-03-01', end: '2027-04-15', strategy: ['National reach', 'hacked'], budget: '$50K to $100K', notes: 'Ontario first' } });
+  assert.equal(r.status, 200);
+  assert.equal(sent.length, 1); assert(/New brief from Lee Park \(Agency Three\) for Uber Eats: Spring push · \$50K to \$100K · from 2027-03-01\. Reply to lee@agency\.ca/.test(sent[0].body.text), sent[0].body.text);
+  const q = (await pool.query("select * from og_questions where kind='brief' and email='lee@agency.ca'")).rows[0];
+  assert.deepEqual(q.data.strategy, ['National reach']); assert(/Campaign: Spring push/.test(q.question));
+  const pp = (await pool.query('select * from og_people where id=$1', [q.person_id])).rows[0]; assert.equal(pp.company, 'Agency Three'); assert.deepEqual(pp.clients, ['Uber Eats']);
+});
+await t('link previews, privacy contact, no rates on the general deck', async () => {
+  await call(ratecard, { body: { cpm: 18, weeklyRate: 9000 }, headers: { cookie } });
+  let r = await call(render, { method: 'GET', url: '/api/render', headers: { 'x-forwarded-host': 'deck.example.ca' } });
+  assert(r.body.includes('<meta property="og:title" content="Oongalee · Planning and buying guide">')); assert(r.body.includes('content="https://deck.example.ca/img/og.jpg"'));
+  const d = JSON.parse(r.body.match(/window\.OG_DATA=(.*?);<\/script>/)[1]); assert.equal(d.ratecard.cpm, undefined); assert.equal(d.contact, 'team@example.com');
+  r = await call(render, { method: 'GET', url: '/api/render?v=talon' });
+  assert(r.body.includes('<meta property="og:title" content="Oongalee × Talon Canada">')); assert.equal(JSON.parse(r.body.match(/window\.OG_DATA=(.*?);<\/script>/)[1]).ratecard.cpm, 18, 'versions still carry rates');
+  r = await call(render, { method: 'GET', url: '/api/render?page=privacy' }); assert(/mailto:team@example\.com/.test(r.body));
+  await call(questions, { body: { op: 'contact', email: 'Deals@Oongalee.ca' }, headers: { cookie } });
+  r = await call(render, { method: 'GET', url: '/api/render?page=privacy' }); assert(/mailto:deals@oongalee\.ca/.test(r.body));
+  assert.equal((await call(questions, { body: { op: 'contact', email: 'nope' }, headers: { cookie } })).status, 400);
+});
+await t('team accounts: add, sign in, change password, turn off', async () => {
+  let r = await call(team, { body: { op: 'add', name: 'Sam Teammate', email: 'sam@oongalee.ca' }, headers: { cookie } }); assert.equal(r.status, 200); const temp = r.json.password; assert(/^[a-z]+-[a-z]+-[a-z]+-\d{3}$/.test(temp));
+  assert.equal((await call(login, { body: { email: 'sam@oongalee.ca', password: 'wrong' } })).status, 401);
+  r = await call(login, { body: { email: 'SAM@oongalee.ca', password: temp }, headers: { 'x-forwarded-proto': 'https' } }); assert.equal(r.status, 200);
+  const sc = r.headers['set-cookie'][0].split(';')[0];
+  let m = await call(me, { method: 'GET', headers: { cookie: sc } }); assert.equal(m.json.user.name, 'Sam Teammate'); assert.equal(m.json.user.mustChange, true);
+  assert.equal((await call(team, { body: { op: 'add', email: 'x@y.ca' }, headers: { cookie: sc } })).status, 403, 'only the main account manages the team');
+  assert.equal((await call(team, { body: { op: 'password', current: temp, next: 'short' }, headers: { cookie: sc } })).status, 400);
+  assert.equal((await call(team, { body: { op: 'password', current: temp, next: 'a-much-longer-password' }, headers: { cookie: sc } })).status, 200);
+  m = await call(me, { method: 'GET', headers: { cookie: sc } }); assert.equal(m.json.user.mustChange, false);
+  const pid = (await call(people, { body: { op: 'create', name: 'Note Target' }, headers: { cookie: sc } })).json.id;
+  await call(people, { body: { op: 'note', id: pid, body: 'Met at the upfront.' }, headers: { cookie: sc } });
+  assert.equal((await pool.query("select author from og_notes where person_id=$1 and kind='note'", [pid])).rows[0].author, 'Sam Teammate');
+  const uid = (await pool.query("select id from og_admins where email='sam@oongalee.ca'")).rows[0].id;
+  await call(team, { body: { op: 'disable', id: uid }, headers: { cookie } });
+  assert.equal((await call(stats, { method: 'GET', url: '/api/admin/stats', headers: { cookie: sc } })).status, 401, 'a turned-off account is locked out at once');
+  assert.equal((await call(login, { body: { email: 'sam@oongalee.ca', password: 'a-much-longer-password' } })).status, 401);
+  assert.equal((await call(stats, { method: 'GET', url: '/api/admin/stats', headers: { cookie } })).status, 200, 'main account still works');
 });
 
 globalThis.fetch = realFetch;

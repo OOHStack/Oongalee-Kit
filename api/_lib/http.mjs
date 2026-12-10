@@ -24,15 +24,36 @@ export function cookies(req) {
 }
 const secret = () => process.env.ADMIN_SESSION_SECRET || '';
 const sign = s => crypto.createHmac('sha256', secret()).update(s).digest('base64url');
-export function makeToken(days = 7) { const exp = Date.now() + days * 864e5; const s = String(exp); return s + '.' + sign(s); }
-export function validToken(t) {
-  if (!secret() || !t || typeof t !== 'string') return false;
-  const [exp, mac] = t.split('.');
-  if (!exp || !mac || !(+exp > Date.now())) return false;
-  const a = Buffer.from(sign(exp)), b = Buffer.from(mac);
+/* session token: "expiry.userId.signature" (userId 0 = the main account); older "expiry.signature" tokens count as the main account */
+export function makeToken(days = 7, uid = 0) { const exp = Date.now() + days * 864e5; const s = exp + '.' + (+uid || 0); return s + '.' + sign(s); }
+export function tokenUser(t) {
+  if (!secret() || !t || typeof t !== 'string') return null;
+  const parts = t.split('.');
+  const [exp, uid, mac] = parts.length === 3 ? parts : [parts[0], null, parts[1]];
+  if (!exp || !mac || !(+exp > Date.now())) return null;
+  const a = Buffer.from(sign(uid == null ? exp : exp + '.' + uid)), b = Buffer.from(mac);
+  if (!(a.length === b.length && crypto.timingSafeEqual(a, b))) return null;
+  return { uid: uid == null ? 0 : +uid || 0 };
+}
+export const validToken = t => !!tokenUser(t);
+export function isAdmin(req) { return validToken(cookies(req).og_admin); }
+/* who is signed in, or null; team accounts that were disabled or removed are refused at once */
+export async function requireAdmin(req) {
+  const u = tokenUser(cookies(req).og_admin);
+  if (!u) return null;
+  if (!u.uid) return { uid: 0, name: process.env.ADMIN_NAME || 'Main account', owner: true };
+  const { db } = await import('./db.mjs');
+  const pool = await db().catch(() => null); if (!pool) return null;
+  const r = (await pool.query('select id, name, email, disabled from og_admins where id=$1', [u.uid])).rows[0];
+  return r && !r.disabled ? { uid: +r.id, name: r.name || r.email, email: r.email, owner: false } : null;
+}
+/* passwords for team accounts: scrypt with a per-user salt */
+export function hashPassword(pw) { const salt = crypto.randomBytes(16).toString('base64url'); return 'scrypt$' + salt + '$' + crypto.scryptSync(String(pw), salt, 32).toString('base64url'); }
+export function checkPassword(pw, stored) {
+  const [k, salt, h] = String(stored || '').split('$'); if (k !== 'scrypt' || !salt || !h) return false;
+  const a = crypto.scryptSync(String(pw), salt, 32), b = Buffer.from(h, 'base64url');
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
-export function isAdmin(req) { return validToken(cookies(req).og_admin); }
 export function safeEqual(a, b) {
   const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest();
   return crypto.timingSafeEqual(x, y);

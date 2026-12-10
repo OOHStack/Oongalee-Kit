@@ -1,7 +1,7 @@
 /* Tracked recipient links and the chat alerts that go with them. */
 import crypto from 'node:crypto';
 import { db } from '../_lib/db.mjs';
-import { send, readJson, isAdmin, sameOrigin, str } from '../_lib/http.mjs';
+import { send, readJson, requireAdmin, sameOrigin, str } from '../_lib/http.mjs';
 import { getSetting, setSetting } from '../_lib/settings.mjs';
 import { validWebhook, maskWebhook, postAlert, siteUrl } from '../_lib/alerts.mjs';
 import { linkPerson } from '../_lib/person.mjs';
@@ -13,7 +13,8 @@ function token(name) {
   return ini + '-' + r;
 }
 export default async function handler(req, res) {
-  if (!isAdmin(req)) return send(res, 401, { ok: false });
+  const ADM = await requireAdmin(req);
+  if (!ADM) return send(res, 401, { ok: false });
   const pool = await db().catch(() => null);
   if (!pool) return send(res, 503, { ok: false, error: 'The database is not connected yet.' });
   if (req.method === 'GET') {

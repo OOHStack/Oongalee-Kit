@@ -43,3 +43,7 @@ export function cleanVersion(b = {}) {
 /* today's date in Toronto, YYYY-MM-DD */
 export const todayTO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 export const isExpired = cfg => !!(cfg && cfg.expires && todayTO() > cfg.expires);
+
+/* where briefs and questions go, and the privacy contact: set in Admin → Settings → Team inbox (or the CONTACT_EMAIL environment variable) */
+export const DEFAULT_CONTACT = String(process.env.CONTACT_EMAIL || '').trim().toLowerCase();
+export async function contactEmail(pool) { const c = pool ? await getSetting(pool, 'contact', null).catch(() => null) : null; return (c && c.email) || DEFAULT_CONTACT || ''; }

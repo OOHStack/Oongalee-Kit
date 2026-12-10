@@ -1,6 +1,6 @@
 /* Client uploads to Vercel Blob: the browser sends the file straight to storage with a short-lived token issued here. */
 import { handleUpload } from '@vercel/blob/client';
-import { send, readJson, isAdmin } from '../_lib/http.mjs';
+import { send, readJson, requireAdmin } from '../_lib/http.mjs';
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { ok: false });
   if (!process.env.BLOB_READ_WRITE_TOKEN) return send(res, 503, { ok: false, error: 'File storage is not connected.' });
@@ -9,7 +9,7 @@ export default async function handler(req, res) {
     const out = await handleUpload({
       body, request: req,
       onBeforeGenerateToken: async (pathname) => {
-        if (!isAdmin(req)) throw new Error('Sign in required.');
+        if (!(await requireAdmin(req))) throw new Error('Sign in required.');
         if (!/^creative\/[a-z0-9-]+\/[a-z0-9-]+\.[a-z0-9]+$/i.test(pathname)) throw new Error('Bad file name.');
         return { allowedContentTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm'], maximumSizeInBytes: 60 * 1024 * 1024, addRandomSuffix: true };
       },

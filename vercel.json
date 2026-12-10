@@ -8,6 +8,10 @@
       "destination": "/api/render"
     },
     {
+      "source": "/privacy",
+      "destination": "/api/render?page=privacy"
+    },
+    {
       "source": "/contest-rules",
       "destination": "/api/render?page=rules"
     },
