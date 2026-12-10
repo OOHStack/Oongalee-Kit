@@ -200,6 +200,34 @@ await t('void needs a reason, redraw excludes the voided winner', async () => {
   const g = await call(giveaway, { method: 'GET', headers: { cookie } }); assert.equal(g.json.draws.length, 2); assert(g.json.draws.some(d => d.status === 'void' && d.void_reason === 'No reply in 7 days'));
   const again = await call(giveaway, { body: { op: 'draw', month: prev }, headers: { cookie } }); assert.equal(again.status, 409);
 });
+const claimH = (await import('../api/claim.mjs')).default, claimLib = await import('../api/_lib/claim.mjs');
+const form = o => new URLSearchParams(o).toString();
+await t('winner claim: details, timed skill question, one attempt, recorded in the tracker', async () => {
+  const d = (await pool.query("select * from og_draws where status <> 'void' and not practice")).rows[0], tk = claimLib.claimToken(d.id);
+  assert(d.skill_q && Number.isInteger(d.skill_a));
+  assert.equal((await call(claimH, { method: 'GET', url: '/claim?t=' + d.id + '.forged' })).status, 404);
+  let r = await call(claimH, { method: 'GET', url: '/claim?t=' + tk }); assert.equal(r.status, 200); assert(r.body.includes('skill-testing question')); assert(!r.body.includes(d.skill_q));
+  r = await call(claimH, { url: '/claim', body: form({ t: tk, op: 'start', name: 'Pat Lee', province: 'ON', choice: 'giftcard' }) }); assert(r.body.includes('Confirm both statements'));
+  r = await call(claimH, { url: '/claim', body: form({ t: tk, op: 'start', name: 'Pat Lee', province: 'ON', choice: 'charity', employer: 'yes', notpublic: 'yes' }) }); assert(r.body.includes('Name the charity'));
+  r = await call(claimH, { url: '/claim', body: form({ t: tk, op: 'start', name: 'Pat Lee', province: 'ON', choice: 'charity', charity: 'Daily Bread Food Bank', employer: 'yes', notpublic: 'yes', publicity: 'yes' }) });
+  assert(r.body.includes(d.skill_q.replace(/&/g, '&amp;')));
+  let g = await call(giveaway, { method: 'GET', headers: { cookie } }); let row = g.json.draws.find(x => +x.id === +d.id);
+  assert.equal(row.skill_a, undefined); assert(row.claim_link.endsWith('/claim?t=' + tk)); assert.equal(row.pub_display, row.display);
+  r = await call(claimH, { url: '/claim', body: form({ t: tk, op: 'answer', answer: String(d.skill_a) }) }); assert(r.body.includes('Correct, and congratulations'));
+  r = await call(claimH, { url: '/claim', body: form({ t: tk, op: 'answer', answer: '0' }) }); assert(r.body.includes('claimed your prize'));
+  row = (await pool.query('select * from og_draws where id=$1', [d.id])).rows[0];
+  assert.equal(row.status, 'skill_passed'); assert.equal(row.claim.result, 'won'); assert.equal(row.claim.charity, 'Daily Bread Food Bank'); assert.equal(row.claim.province, 'ON'); assert(row.claim.seconds < 60);
+  assert.equal((await call(giveaway, { body: { op: 'resetClaim', id: d.id, reason: 'test' }, headers: { cookie } })).status, 200);
+  row = (await pool.query('select * from og_draws where id=$1', [d.id])).rows[0]; assert.equal(row.claim, null); assert.equal(row.status, 'contacted'); assert(/Claim reset/.test(row.notes));
+  r = await call(claimH, { url: '/claim', body: form({ t: tk, op: 'start', name: 'Pat Lee', province: 'QC', choice: 'giftcard', employer: 'yes', notpublic: 'yes' }) }); assert(r.body.includes('Quebec'));
+  g = await call(giveaway, { method: 'GET', headers: { cookie } }); row = g.json.draws.find(x => +x.id === +d.id);
+  assert.equal(row.claim.result, 'ineligible'); assert.equal(row.pub_display, 'Winner (name withheld)'); assert.equal(row.pub_company, '');
+  await call(giveaway, { body: { op: 'resetClaim', id: d.id, reason: 'test' }, headers: { cookie } });
+  await call(claimH, { url: '/claim', body: form({ t: tk, op: 'start', name: 'Pat Lee', province: 'BC', choice: 'giftcard', employer: 'yes', notpublic: 'yes' }) });
+  r = await call(claimH, { url: '/claim', body: form({ t: tk, op: 'answer', answer: String((await pool.query('select skill_a from og_draws where id=$1', [d.id])).rows[0].skill_a + 1) }) });
+  assert(r.body.includes('isn’t correct')); assert.equal((await pool.query('select claim from og_draws where id=$1', [d.id])).rows[0].claim.result, 'wrong');
+  const q = claimLib.skillQuestion(); assert.equal(q.a, Function('return ' + q.q.replace(/×/g, '*').replace(/−/g, '-'))());
+});
 await t('erasing a winner keeps the draw record but removes their name', async () => {
   const d = (await pool.query("select * from og_draws where status <> 'void'")).rows[0];
   await call(privacy, { body: { op: 'erase', leadId: +d.lead_id }, headers: { cookie } });

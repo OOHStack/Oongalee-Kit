@@ -4,6 +4,8 @@ import { db } from '../_lib/db.mjs';
 import { send, readJson, requireAdmin, sameOrigin, str } from '../_lib/http.mjs';
 import { setSetting } from '../_lib/settings.mjs';
 import { giveawaySettings, eligible, MONTH, monthTO, shortName } from '../_lib/giveaway.mjs';
+import { claimLink, skillQuestion } from '../_lib/claim.mjs';
+import { siteUrl } from '../_lib/alerts.mjs';
 const STATUS = ['drawn', 'contacted', 'skill_passed', 'prize_sent', 'void'];
 export default async function handler(req, res) {
   const ADM = await requireAdmin(req);
@@ -11,7 +13,12 @@ export default async function handler(req, res) {
   const pool = await db().catch(() => null);
   if (!pool) return send(res, 503, { ok: false, error: 'The database is not connected yet.' });
   const u = new URL(req.url, 'http://x'), g = await giveawaySettings(pool);
-  const view = d => ({ ...d, display: d.lead_id ? shortName(d.winner_name, g.fullNames) : d.winner_name, entry: Math.max(0, Array.isArray(d.entrant_ids) ? d.entrant_ids.indexOf(+d.lead_id) : 0), entrant_ids: undefined });
+  const site = siteUrl(req);
+  /* names go public only with the winner's permission, given on the claim form */
+  const view = d => { const disp = d.lead_id ? shortName(d.winner_name, g.fullNames) : d.winner_name, ok = !!(d.claim && d.claim.publicity);
+    return { ...d, display: disp, pub_display: ok ? disp : 'Winner (name withheld)', pub_company: ok ? d.winner_company : '', publicity: d.claim ? !!d.claim.publicity : null,
+      claim_link: d.practice ? null : claimLink(site, d.id), skill_a: undefined,
+      entry: Math.max(0, Array.isArray(d.entrant_ids) ? d.entrant_ids.indexOf(+d.lead_id) : 0), entrant_ids: undefined }; };
   if (req.method === 'GET') {
     const month = MONTH.test(u.searchParams.get('month') || '') ? u.searchParams.get('month') : null;
     const draws = (await pool.query('select d.*, l.email from og_draws d left join og_leads l on l.id = d.lead_id where not d.practice order by d.month desc, d.drawn_at desc')).rows.map(view);
@@ -50,8 +57,9 @@ export default async function handler(req, res) {
       const pool_ = (await eligible(c, month, g)).filter(r => !excluded.includes(+r.id));
       if (!pool_.length) { await c.query('rollback'); return send(res, 400, { ok: false, error: 'No eligible entries for that month.' }); }
       const w = pool_[crypto.randomInt(pool_.length)];
-      const d = (await c.query(`insert into og_draws (month, prize, lead_id, winner_name, winner_company, entries, entrant_ids) values ($1,$2,$3,$4,$5,$6,$7) returning *`,
-        [month, g.prize, w.id, w.name, w.company, pool_.length, JSON.stringify(pool_.map(r => +r.id))])).rows[0];
+      const sq = skillQuestion();
+      const d = (await c.query(`insert into og_draws (month, prize, lead_id, winner_name, winner_company, entries, entrant_ids, skill_q, skill_a) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning *`,
+        [month, g.prize, w.id, w.name, w.company, pool_.length, JSON.stringify(pool_.map(r => +r.id)), sq.q, sq.a])).rows[0];
       await c.query('commit');
       return send(res, 200, { ok: true, draw: view(d), index: pool_.findIndex(r => r.id === w.id), entries: pool_.length });
     } catch (e) { await c.query('rollback').catch(() => {}); console.error('draw', e.message); return send(res, 500, { ok: false, error: 'The draw failed. Nothing was recorded.' }); }
@@ -62,6 +70,14 @@ export default async function handler(req, res) {
     if (b.status === 'void' && !str(b.reason, 200)) return send(res, 400, { ok: false, error: 'Give a reason.' });
     await pool.query('update og_draws set status=$2, notes=coalesce($3, notes), void_reason=case when $2=\'void\' then $4 else void_reason end where id=$1 and not practice', [+b.id || 0, b.status, str(b.notes, 500), str(b.reason, 200)]);
     return send(res, 200, { ok: true });
+  }
+  if (b.op === 'resetClaim') {
+    /* lets the winner start over, e.g. if their connection dropped mid-question; a new question is set */
+    const sq = skillQuestion();
+    const r = await pool.query(`update og_draws set claim = null, claim_at = null, claim_opened_at = null, skill_q = $2, skill_a = $3,
+      notes = concat_ws(E'\n', notes, $4::text), status = case when status = 'skill_passed' then 'contacted' else status end where id=$1 and not practice returning id`,
+      [+b.id || 0, sq.q, sq.a, 'Claim reset ' + new Date().toISOString().slice(0, 10) + (ADM.name ? ' by ' + ADM.name : '') + (str(b.reason, 200) ? ': ' + str(b.reason, 200) : '')]);
+    return send(res, r.rowCount ? 200 : 404, { ok: !!r.rowCount });
   }
   return send(res, 400, { ok: false });
 }

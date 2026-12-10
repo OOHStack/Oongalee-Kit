@@ -8,6 +8,10 @@
       "destination": "/api/render"
     },
     {
+      "source": "/claim",
+      "destination": "/api/claim"
+    },
+    {
       "source": "/unsubscribe",
       "destination": "/api/unsubscribe"
     },

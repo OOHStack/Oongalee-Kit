@@ -57,6 +57,11 @@ create table if not exists og_draws (
   entries integer not null default 0, entrant_ids jsonb, drawn_at timestamptz not null default now(),
   status text not null default 'drawn', notes text, void_reason text, practice boolean not null default false);
 create index if not exists og_draws_month on og_draws(month);
+alter table og_draws add column if not exists skill_q text;
+alter table og_draws add column if not exists skill_a integer;
+alter table og_draws add column if not exists claim_opened_at timestamptz;
+alter table og_draws add column if not exists claim_at timestamptz;
+alter table og_draws add column if not exists claim jsonb;
 create table if not exists og_questions (
   id bigserial primary key, created_at timestamptz not null default now(), vid text, sid text, slide text, version text, ref text,
   name text, email text, company text, question text not null, status text not null default 'open', notes text, answered_at timestamptz, internal boolean not null default false);
