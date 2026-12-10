@@ -357,6 +357,7 @@ p,h1,h2,h3{margin:0}button,input,select{font:inherit;color:inherit}:focus-visibl
 .oga{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}.oga button{font:inherit;font-weight:600;border-radius:99px;padding:8px 16px;cursor:pointer;border:1px solid #D6C9DF;background:#fff;color:#271A35}.oga .ogp{background:#70359B;border-color:#70359B;color:#fff}
 #ogMsg{font-size:12.5px;color:#8C1F1F}.ogs{font-size:11.5px;color:#63516F;margin-top:10px}.ogs a{color:#70359B}.ogok{font-size:15px;font-weight:600;padding:10px 0}
 @media (max-width:520px){.ogf2{grid-template-columns:1fr}.ogr{right:12px;bottom:60px}.ogn{font-size:11px}}
+.page[hidden]{display:none!important}
 .xol{display:flex;flex-direction:column;align-items:center;gap:.9em}.xol .xostep{align-self:stretch;text-align:center}
 .xostep{font-size:1.1em;font-weight:600;color:var(--acc);min-height:1.4em;padding-left:.1em}.xostep::before{content:"";display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--acc);margin-right:.55em;vertical-align:.1em;animation:xpulse 1.4s infinite}
 @keyframes xpulse{50%{opacity:.3}}
@@ -600,8 +601,8 @@ p,h1,h2,h3{margin:0}button,input,select{font:inherit;color:inherit}:focus-visibl
 <img class="logo" src="img/logo-plum.png" alt=""><p class="kick">At a glance</p><h2 class="t">Oongalee in 60 seconds.</h2>
 <div class="stage"><div class="row" style="gap:5em">
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:2.5em 3.3em;width:45em">
-<div class="rt"><p class="num">432</p><p class="b" style="font-weight:600">Installed locations</p></div>
-<div class="rt"><p class="num">7,276</p><p class="b" style="font-weight:600">Tabletop units</p></div>
+<div class="rt"><p class="num" data-og="venues">432</p><p class="b" style="font-weight:600">Installed locations</p></div>
+<div class="rt"><p class="num" data-og="units">7,276</p><p class="b" style="font-weight:600">Tabletop units</p></div>
 <div class="ra"><p class="num acc">74 min</p><p class="b" style="font-weight:600">Average dwell</p></div>
 <div class="ra"><p class="num acc">3M+</p><p class="b" style="font-weight:600">Monthly reach</p></div>
 </div>
@@ -642,7 +643,7 @@ p,h1,h2,h3{margin:0}button,input,select{font:inherit;color:inherit}:focus-visibl
 <div class="col" style="gap:1.1em;flex:none;width:58em;max-width:100%"><div class="mapw"><svg id="map" role="img" aria-label="Map of Oongalee locations in Canada"></svg><div class="tip" id="tip"></div></div>
 <div class="chips mkbelow" id="mkts"></div></div>
 <div class="col g" style="gap:1.2em">
-<div class="row" style="gap:2.5em;margin-top:.4em"><div><p class="nm" id="vN">432</p><p class="sm" id="vNl">installed locations</p></div><div><p class="nm" id="vC">234</p><p class="sm">communities</p></div><div><p class="nm acc" id="vW">10</p><p class="sm">provinces</p></div></div>
+<div class="row" style="gap:2.5em;margin-top:.4em"><div><p class="nm" id="vN" data-og="venues">432</p><p class="sm" id="vNl">installed locations</p></div><div><p class="nm" id="vC">234</p><p class="sm">communities</p></div><div><p class="nm acc" id="vW">10</p><p class="sm">provinces</p></div></div>
 <div class="rows" id="topm"></div>
 <button type="button" class="pvopen" id="pvOpen">Explore province profiles <span aria-hidden="true">→</span></button>
 </div></div></div>
@@ -994,12 +995,16 @@ select{appearance:none;-webkit-appearance:none;background-repeat:no-repeat;backg
 <script src="lib/planner-engine.js"></script>
 <script>
 {
+/* live data from the server (inventory, rate card, agency version); null in the offline copy and the Claude viewer */
+const OGD=window.OG_DATA||null,OGV=(OGD&&OGD.version)||null,OGI=(OGD&&OGD.inventory)||null,OGR=(OGD&&OGD.ratecard)||null,OG_BASE=(OGD&&OGD.base)||'';
+const INV={venues:(OGI&&OGI.venues)||432,units:(OGI&&OGI.units)||7276,asOf:(OGI&&OGI.asOf)||null};
+const ogCreative=id=>(OGV&&OGV.creatives&&OGV.creatives[id])||null;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;const $=s=>document.querySelector(s),fmt=n=>'$'+Math.round(n).toLocaleString('en-CA'),pct=n=>Math.round(n*100)+'%';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
 /* ---------- deck navigation ---------- */
-const deck=$('#deck'),pages=[...document.querySelectorAll('.page')];
+const deck=$('#deck'),pages=[...document.querySelectorAll('.page:not([hidden])')];
 pages.forEach((p,i)=>{const pg=p.querySelector('.pg');if(pg)pg.textContent=String(i+1).padStart(2,'0')});
 const NAMES={cover:'Cover',intro1:'Part 1 · The opportunity',intro2:'Part 2 · Where it fits',introx:'Part 3 · Beyond the media spot',intro3:'Part 4 · Built for Talon',intro4:'Part 5 · Buying',glance:'At a glance',partners:'Our partners',occasion:'The occasion',network:'Network map',audiences:'Audience explorer',audintel:'Audience intelligence',compare:'How it compares',ooh:'Where it fits',social:'Social repurposing',depth:'Bespoke creative',buymethod:'Direct or programmatic',category:'Category ownership',guidelines:'Buying guidelines',measure:'Measurement',mobileresp:'Mobile response',interact:'Interactive',products:'What you can buy',checkout:'Checkout moment',sports:'Live sports',ultra:'Michelob Ultra × NBA',planner:'Planner',calendar:'2027 calendar',sportscal:'Sports blocking chart',briefs:'Five briefs',proof:'adidas case study',creative:'Creative specs',buy:'How to buy',close:'Next steps'};
 const SECS=[['Overview','cover','Start here'],['01','intro1','The opportunity'],['02','intro2','Where it fits'],['03','introx','Beyond the media spot'],['04','intro3','Built for Talon'],['05','intro4','Buying']];
@@ -1019,10 +1024,11 @@ const cur=()=>{const r=deck.getBoundingClientRect();let b=0,bd=1e9;pages.forEach
 const go=i=>{i=Math.max(0,Math.min(pages.length-1,i));pages[i].scrollIntoView({behavior:'smooth',inline:'start',block:vert()?'start':'nearest'});navState(i)};
 /* every slide has its own address: /planner on the hosted site (path), #planner inside the artifact viewer or the offline copy (hash) */
 const SLUG={"cover":"","glance":"at-a-glance","intro1":"part-1","partners":"partners","occasion":"occasion","network":"network","audiences":"audiences","audintel":"audience-intelligence","intro2":"part-2","compare":"compare","ooh":"where-it-fits","buymethod":"direct-or-programmatic","introx":"part-3","products":"options","mobileresp":"mobile-response","interact":"interactive","checkout":"checkout","sports":"live-sports","depth":"bespoke-creative","social":"social-repurposing","category":"category-ownership","proof":"adidas","ultra":"michelob-ultra","intro3":"part-4","calendar":"calendar","sportscal":"sports-calendar","briefs":"briefs","intro4":"part-5","planner":"planner","buy":"how-to-buy","guidelines":"buying-guidelines","measure":"measurement","creative":"creative-specs","close":"next-steps"},SLUG_ID=Object.fromEntries(Object.entries(SLUG).map(([k,v])=>[v,k]));
-const PATH_MODE=/^https?:$/.test(location.protocol)&&(()=>{const p=location.pathname.replace(/\/index\.html$/,'/').replace(/\/+$/,'');return p===''||(p.split('/').length===2&&SLUG_ID[p.slice(1)]!==undefined)})();
+const ogPath=()=>(OG_BASE&&location.pathname.startsWith(OG_BASE)?location.pathname.slice(OG_BASE.length)||'/':location.pathname);
+const PATH_MODE=/^https?:$/.test(location.protocol)&&(()=>{const p=ogPath().replace(/\/index\.html$/,'/').replace(/\/+$/,'');return p===''||(p.split('/').length===2&&SLUG_ID[p.slice(1)]!==undefined)})();
 const BASE_TITLE=document.title,slideTitle=i=>{const id=pages[i].id;return i===0?BASE_TITLE:((typeof NAMES!=='undefined'&&NAMES[id])||id)+' · '+BASE_TITLE};
-const slideURL=i=>{const id=pages[i].id;return PATH_MODE?'/'+SLUG[id]+location.search:'#'+(SLUG[id]||id)};
-const idFromURL=()=>{if(PATH_MODE){const p=location.pathname.replace(/\/index\.html$/,'/').replace(/^\/+|\/+$/g,'');if(p&&SLUG_ID[p]!==undefined)return SLUG_ID[p]}const h=decodeURIComponent(location.hash.slice(1));if(!h)return null;return SLUG_ID[h]!==undefined&&h!==''?SLUG_ID[h]:(pages.some(p=>p.id===h)?h:null)};
+const slideURL=i=>{const id=pages[i].id;return PATH_MODE?((OG_BASE+'/'+SLUG[id]).replace(/(.)\/$/,'$1'))+location.search:'#'+(SLUG[id]||id)};
+const idFromURL=()=>{if(PATH_MODE){const p=ogPath().replace(/\/index\.html$/,'/').replace(/^\/+|\/+$/g,'');if(p&&SLUG_ID[p]!==undefined)return SLUG_ID[p]}const h=decodeURIComponent(location.hash.slice(1));if(!h)return null;return SLUG_ID[h]!==undefined&&h!==''?SLUG_ID[h]:(pages.some(p=>p.id===h)?h:null)};
 let tick;deck.addEventListener('scroll',()=>{clearTimeout(tick);tick=setTimeout(()=>{const i=cur();navState(i);const u=slideURL(i),now=PATH_MODE?location.pathname+location.search:location.hash;if(now!==u&&!(PATH_MODE&&location.hash&&false)){try{history.replaceState(null,'',u)}catch(e){}}document.title=slideTitle(i)},120)});
 $('#prev').onclick=()=>go(cur()-1);$('#fs').onclick=()=>{const el=document.documentElement;(document.fullscreenElement?document.exitFullscreen():el.requestFullscreen?el.requestFullscreen():Promise.reject()).then(()=>closeMenu()).catch(()=>{$('#fs').textContent='Try a new tab'})};document.addEventListener('fullscreenchange',()=>{$('#fs').textContent=document.fullscreenElement?'Exit full screen':'Full screen'});$('#next').onclick=()=>go(cur()+1);
 document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();go(cur()+1)}if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(cur()-1)}if(e.key==='Home'){e.preventDefault();go(0)}if(e.key==='End'){e.preventDefault();go(pages.length-1)}});
@@ -1032,7 +1038,7 @@ window.addEventListener('hashchange',fromHash);window.addEventListener('popstate
 /* ---------- network ---------- */
 const WEST=['BC','AB','SK','MB'],ATL=['NS','NB','NL','PE'];
 /* installed base (Oct 2026) is the network's location count; market-level counts come from the Nov 29, 2026 location list */
-const INSTALLED=432;const locN=L=>sel.has('National')?INSTALLED:L.length;
+const INSTALLED=INV.venues;document.querySelectorAll('[data-og=venues]').forEach(e=>e.textContent=INV.venues.toLocaleString('en-CA'));document.querySelectorAll('[data-og=units]').forEach(e=>e.textContent=INV.units.toLocaleString('en-CA'));const locN=L=>sel.has('National')?INSTALLED:L.length;
 const METROS={'Edmonton':[53.546,-113.49],'Calgary':[51.045,-114.07],'Greater Toronto':[43.70,-79.42],'Vancouver':[49.25,-123.0],'Hamilton–Niagara':[43.2,-79.6],'Winnipeg':[49.895,-97.14],'Ottawa–Gatineau':[45.42,-75.70],'Montréal':[45.55,-73.6],'Saskatoon':[52.13,-106.67],'Regina':[50.45,-104.6]};
 const km=(a,b)=>{const r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r;const h=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(h))};
 const MK=[['National',v=>true],['Western Canada',v=>WEST.includes(v.p)],['Ontario',v=>v.p=='ON'],['Quebec',v=>v.p=='QC'],['Atlantic',v=>ATL.includes(v.p)],['Prairies',v=>['AB','SK','MB'].includes(v.p)],['Alberta',v=>v.p=='AB'],['British Columbia',v=>v.p=='BC'],...['Edmonton','Calgary','Greater Toronto','Vancouver','Winnipeg','Montréal'].map(m=>[m,v=>v.m==m])];
@@ -1045,6 +1051,7 @@ function chosen(){if(sel.has('National'))return V;const fs=MK.filter(m=>sel.has(
 function updateNet(){const L=chosen(),on=new Set(L);document.querySelectorAll('#map circle').forEach(c=>c.classList.toggle('on',on.has(V[+c.dataset.i])));
   $('#vN').textContent=locN(L);$('#vNl').textContent=sel.has('National')?'installed locations':'locations';$('#vC').textContent=new Set(L.map(v=>v.c+v.p)).size;$('#vW').textContent=new Set(L.map(v=>v.p)).size;
   const cnt={};L.forEach(v=>{if(v.m)cnt[v.m]=(cnt[v.m]||0)+1});
+  if(sel.has('National')&&OGI&&OGI.markets&&OGI.markets.length&&!(OGI.points&&OGI.points.length)){Object.keys(cnt).forEach(k=>delete cnt[k]);OGI.markets.forEach(m=>cnt[m.market]=m.venues)}
   $('#topm').innerHTML=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,n])=>`<span>${esc(k)}</span><span class="n">${n}</span>`).join('');
   document.querySelectorAll('#mkts .chip').forEach(b=>b.setAttribute('aria-pressed',sel.has(b.dataset.k)));
   plan()}
@@ -1053,7 +1060,12 @@ $('#mkts').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)
 
 /* ---------- planner: UI over lib/planner-engine.js ---------- */
 const PE=window.OongaleePlanner,PC=PE.CONFIG;
-let PS=PE.defaultBrief(),plTab='budget',plLast=null,plOvMode=null,plOvRet=null;
+/* rate card and version defaults from the backend */
+if(OGR&&OGR.thresholds){const T=PC.thresholds;for(const k of ['pilot','national','custom','annual'])if(OGR.thresholds[k]>0)T[k].min=OGR.thresholds[k];T.pilot.max=T.national.min;T.national.max=T.custom.min;
+  const K=n=>'$'+(n>=1000?Math.round(n/1000)+'K':n),g=[...document.querySelectorAll('#guidelines .gdn')];if(g.length===4){g[0].textContent=K(T.pilot.min)+'–'+K(T.national.min).slice(1);g[1].textContent=K(T.national.min)+'–'+K(T.custom.min).slice(1);g[2].textContent=K(T.custom.min)+'+';g[3].textContent=K(T.annual.min)+'+'}}
+function plDefaults(){const b=PE.defaultBrief();if(OGR){b.pricing.cpm=OGR.cpm||null;b.pricing.weeklyRate=OGR.weeklyRate||null}
+  if(OGV){if(OGV.client){b.advertiser=OGV.client;b.hypothetical=false}if(OGV.category&&PC.categories[OGV.category])b.category=OGV.category;if(OGV.budget)b.budget=OGV.budget}return b}
+let PS=plDefaults(),plTab='budget',plLast=null,plOvMode=null,plOvRet=null;
 const plMoney=PE.money,plPct=PE.pctTxt;
 const CITY=['Edmonton','Calgary','Greater Toronto','Vancouver','Winnipeg','Montréal'],REGION=['Western Canada','Ontario','Quebec','Atlantic','Prairies','Alberta','British Columbia'];
 const plOpts=(o,v)=>Object.entries(o).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${esc(typeof x==='string'?x:x.label)}</option>`).join('');
@@ -1073,7 +1085,7 @@ $('#plAdv').addEventListener('input',e=>{PS.advertiser=e.target.value;PS.hypothe
 $('#plBud').addEventListener('input',e=>{PS.budget=e.target.value===''?null:+e.target.value;PS.hypothetical=false;plan()});
 $('#plShare').addEventListener('input',e=>{PS.oohShare=+e.target.value/100;plan()});
 $('#plWk').addEventListener('input',e=>{PS.weeks=+e.target.value;plan()});
-$('#plReset').addEventListener('click',()=>{PS=PE.defaultBrief();sel=new Set(['National']);plFill();updateNet();const m=$('#plMsg');if(m)m.textContent='Reset to the sample brief.'});
+$('#plReset').addEventListener('click',()=>{PS=plDefaults();sel=new Set(['National']);plFill();updateNet();const m=$('#plMsg');if(m)m.textContent='Reset to the sample brief.'});
 function plFill(){$('#plAdv').value=PS.advertiser||'';$('#plCat').value=PS.category;$('#plObj').value=PS.objective;$('#plBud').value=PS.budget??'';$('#plShare').value=Math.round((PS.oohShare||.3)*100);$('#plWk').value=PS.weeks||8;plAudSelect()}
 /* geography follows the shared market selection (also used on the network map) */
 function plMarkets(){if(sel.has('National'))return['National'];return[...sel]}
@@ -1149,7 +1161,7 @@ function plRenderAdv(){
    act:`<div class="plf" style="margin-bottom:1em"><span class="lb">Existing creative assets</span><div class="seg plseg" data-k="assets" style="max-width:40em">${[['ready','Screen-ready'],['adapt','Adapt existing'],['none','New creative']].map(([k,l])=>`<button type="button" data-v="${k}" aria-pressed="${PS.assets===k}">${l}</button>`).join('')}</div><p class="hint2">Assets change adaptation and production needs, never the media allocation.</p></div>
    <div class="placts2">${Object.entries(PC.products).map(([k,p])=>`<label class="placb"><input type="checkbox" data-act="${k}"${acts.includes(k)?' checked':''}><span><b>${esc(p.label)}${recP.includes(k)?' <span class="pltag">Suggested</span>':''}</b>${costTag(k)}${p.caveat?`<small>${esc(p.caveat)}</small>`:''}</span></label>`).join('')}</div>
    <p class="plnote">Adding activations never raises the recommended media allocation. Premium capabilities depend on availability, venue eligibility, technical feasibility and commercial approval. <button type="button" class="pllink" id="plaRec">Use suggested</button></p>`,
-   price:`<div class="plg"><div class="plf full"><p class="hint2" style="font-size:.95em;margin:0">Enter only figures confirmed by Oongalee. Without them the planner shows a strategic range, not a quote.</p></div>
+   price:`<div class="plg"><div class="plf full"><p class="hint2" style="font-size:.95em;margin:0">${OGR&&(OGR.cpm||OGR.weeklyRate)?`Prefilled from the Oongalee rate card${OGR.asOf?' ('+esc(OGR.asOf)+')':''}${OGR.custom?', with rates for this agency':''}. `:''}Enter only figures confirmed by Oongalee. Without them the planner shows a strategic range, not a quote.</p></div>
    ${plNumIn('plaWr','Weekly package rate for this scope (CAD)',PS.pricing.weeklyRate,'Media = weekly rate × weeks.','data-o="pricing" data-f="weeklyRate" step="100"')}
    ${plNumIn('plaCpm','Approved CPM (CAD)',PS.pricing.cpm,'Gives implied purchasable impressions.','data-o="pricing" data-f="cpm" step="0.5"')}
    ${plNumIn('plaAv','Confirmed available impressions',PS.pricing.availableImpressions,'Caps deliverable impressions.','data-o="pricing" data-f="availableImpressions" step="10000"')}
@@ -1294,7 +1306,7 @@ async function check(fs){for(const f of fs){const m=await meta(f),o=[],ok=['imag
   if(m.w){const r=m.w/m.h,ex=(m.w==1080&&m.h==1920)||(m.w==800&&m.h==1280);o.push(ex?['ok',`${m.w} × ${m.h} px matches spec`]:m.w>m.h?['bd',`${m.w} × ${m.h} px is landscape; rebuild as portrait`]:(Math.abs(r-.5625)<.012||Math.abs(r-.625)<.012)?['wn',`${m.w} × ${m.h} px: right shape, export at exact size`]:['wn',`${m.w} × ${m.h} px will letterbox`])}
   if(m.d)o.push(['wn',`${m.d.toFixed(1)} s, plays sound-off`]);
   const el=document.createElement('div');el.className='fr';el.innerHTML='<b></b>'+o.map(x=>`<div class="ck"><i class="${x[0]}"></i><span>${esc(x[1])}</span></div>`).join('');el.querySelector('b').textContent=f.name;el.onclick=()=>show(f,m.u);el.style.cursor='pointer';$('#res').prepend(el);show(f,m.u)}}
-function show(f,u){const s=$('#scr');s.innerHTML='';const e=document.createElement(f.type.startsWith('video')?'video':'img');e.src=u;if(e.tagName=='VIDEO'){e.muted=true;e.loop=true;e.autoplay=true;e.playsInline=true}else e.alt='Uploaded creative on the tabletop screen';s.appendChild(e);const tint=()=>{const h=domColor(e);if(h){lightUI(h);if(w3)w3.setColor(h)}};if(e.tagName=='VIDEO')e.addEventListener('loadeddata',tint,{once:true});else e.addEventListener('load',tint,{once:true});if(w3){if(e.tagName=='VIDEO'){e.addEventListener('loadeddata',()=>{w3.setTex(0,e,true);w3.setTex(1,e,true)},{once:true});e.play().catch(()=>{})}else{w3.setTex(0,u);w3.setTex(1,u)}}}
+function show(f,u){const s=$('#scr');s.innerHTML='';const e=document.createElement(f.type.startsWith('video')?'video':'img');e.src=u;if(e.tagName=='VIDEO'){e.muted=true;e.loop=true;e.autoplay=true;e.playsInline=true}else e.alt='Uploaded creative on the tabletop screen';s.appendChild(e);const tint=()=>{const h=domColor(e);if(h){lightUI(h);if(w3)w3.setColor(h)}};if(e.tagName=='VIDEO')e.addEventListener('loadeddata',tint,{once:true});else e.addEventListener('load',tint,{once:true});if(w3){if(w3.clearOv)w3.clearOv();if(e.tagName=='VIDEO'){e.addEventListener('loadeddata',()=>{w3.setTex(0,e,true);w3.setTex(1,e,true)},{once:true});e.play().catch(()=>{})}else{w3.setTex(0,u);w3.setTex(1,u)}}}
 
 /* ---------- fit: shrink a slide's body if it overflows ---------- */
 function fit(){document.querySelectorAll('.s').forEach(s=>{const st=s.querySelector('.stage');if(!st)return;st.style.fontSize='';if(vert())return;let k=1;
@@ -1391,7 +1403,7 @@ function wedge(canvas,front,back,dist,onColor,opts){dist=dist||8.2;opts=opts||{}
     m.scale.set(SW,SH,1);m.material.map=t;m.material.opacity=0;S.f0=performance.now();S.vt=video?t:null;m.material.needsUpdate=true};
     const tint=img=>{const h=domColor(img);if(h){LF[i].col.set(h);if(onColor)onColor(i,h)}};
     if(video){apply(screenTex(src));tint(src)}else if(texCache[src]){apply(texCache[src]);tint(texCache[src].userData.src)}
-    else{const im=new Image();im.onload=()=>{const t=screenTex(im);texCache[src]=t;apply(t);tint(im)};im.src=src}}
+    else{const im=new Image();if(/^https?:/.test(src))im.crossOrigin='anonymous';im.onload=()=>{const t=screenTex(im);texCache[src]=t;apply(t);tint(im)};im.src=src}}
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>Object.values(texCache).forEach(t=>{drawBar(t.userData.x);t.needsUpdate=true}));
   const OFF=new THREE.Color(0x3a3640),WHITE=new THREE.Color(1,1,1),FILL=['#E0242F','#1FA34A'];
   function lightFrame(t){let m=LS.mode;if(m==='moment'&&t>LS.until)LS.mode=m=LS.back;
@@ -1599,11 +1611,13 @@ function glEnsure(e){e.last=++glTick;if(!e.w){if(e.used){const n=e.el.cloneNode(
     let w=null;try{w=wedge(e.el,...e.args)}catch(err){w=null}
     if(!w){const h=e.el.closest('.mock,.hero3d,#tab');if(h)h.classList.remove('on');return}
     e.w=w;e.el.addEventListener('webglcontextlost',()=>{if(e.w===w){e.w=null;if(e.vis)setTimeout(()=>glEnsure(e),60)}});
-    if(e.calls.t0)w.setTex(0,...e.calls.t0);if(e.calls.t1)w.setTex(1,...e.calls.t1);if(e.calls.c)w.setColor(e.calls.c);if(e.calls.l)w.setLight(e.calls.l)}
+    if(e.ov){const a=ogSrc(e.ov);w.setTex(0,...a);w.setTex(1,...a)}else{if(e.calls.t0)w.setTex(0,...e.calls.t0);if(e.calls.t1)w.setTex(1,...e.calls.t1)}if(e.calls.c)w.setColor(e.calls.c);if(e.calls.l)w.setLight(e.calls.l)}
   const live=GLE.filter(x=>x.w);if(live.length>GL_MAX)live.filter(x=>!x.vis&&x!==e).sort((a,b)=>a.last-b.last).slice(0,live.length-GL_MAX).forEach(x=>{const w=x.w;x.w=null;w.lose()})}
+const ogVids={};function ogSrc(o){if(o.type!=='video')return[o.url];let v=ogVids[o.url];if(!v){v=document.createElement('video');Object.assign(v,{muted:true,loop:true,playsInline:true,autoplay:true,crossOrigin:'anonymous',src:o.url});v.setAttribute('muted','');v.play().catch(()=>{});ogVids[o.url]=v}return[v,true]}
 function lw(el,...args){if(!glOK||!window.THREE||!el)return null;const e={el,args,calls:{},w:null,vis:false,used:false,last:0};GLE.push(e);
   const pg=el.closest('.page')||el;pg.__gl=e;glIO.observe(pg);
-  return{setTex(i,...a){e.calls['t'+i]=a;if(e.w)e.w.setTex(i,...a)},setColor(h){e.calls.c=h;if(e.w)e.w.setColor(h)},setLight(m){if(m!=='moment')e.calls.l=m;if(e.w)e.w.setLight(m)}}}
+  e.ov=ogCreative(pg.id);
+  return{clearOv(){e.ov=null},setTex(i,...a){e.calls['t'+i]=a;if(e.w&&!e.ov)e.w.setTex(i,...a)},setColor(h){e.calls.c=h;if(e.w)e.w.setColor(h)},setLight(m){if(m!=='moment')e.calls.l=m;if(e.w)e.w.setLight(m)}}}
 /* add-on slides: option cards pick the example; it plays on the 3D device (or flat, without 3D), loops, then moves to the next */
 document.querySelectorAll('.xow').forEach(box=>{const V=XC[box.dataset.x],cards=[...box.querySelectorAll('.xoc')],stepEl=box.querySelector('.xostep'),cv=document.createElement('canvas');cv.width=XC.W;cv.height=XC.H;const g=cv.getContext('2d');
   let cur=0,t0=performance.now(),user=false,on=false,w=null,lastStep='';
@@ -1766,6 +1780,7 @@ const INV_HIST={label:'Historical inventory snapshot',screens:13386,
   {id:'cb',name:'Canadian Brewhouse',n:46,col:'#271A35',tag:'Live sport meets social connection.',pos:'The Canadian Brewhouse positions its rooms around sports viewing, lunch, after-work and social dining.',occ:'Live sports, lunch, after-work and group outings.',aud:['fans','soc','sub'],cats:'Sports-related consumer goods, telecommunications, entertainment, technology and mobility.',src:'cbSite'},
   {id:'oth',name:'Other locations',n:8,col:'#B9A9C8',tag:'Additional contextual opportunities.',pos:'These locations may offer other consumer occasions. Audience characteristics are assessed location by location.',occ:'Varies by location.',aud:[],cats:'Assessed per location.',src:'invHist'}],
  prov:{AB:131,ON:112,BC:54,QC:29,SK:28,MB:23,NS:11,NL:3,NB:1,PE:1},unclassified:0};
+if(OGI&&OGI.provinces&&Object.keys(OGI.provinces).length){INV_HIST.prov=Object.fromEntries(Object.entries(OGI.provinces).filter(([k])=>k!=='??').map(([k,v])=>[k,v.venues]))}
 const INV_CURRENT=null;
 const PNAME={AB:'Alberta',BC:'British Columbia',MB:'Manitoba',NB:'New Brunswick',NL:'Newfoundland and Labrador',NS:'Nova Scotia',ON:'Ontario',PE:'Prince Edward Island',QC:'Quebec',SK:'Saskatchewan'};
 const REG=[['nat','National',Object.keys(PNAME)],['west','Western Canada',['BC','AB','SK','MB']],['on','Ontario',['ON']],['qc','Quebec',['QC']],['atl','Atlantic Canada',['NS','NB','PE','NL']]];
@@ -1826,7 +1841,7 @@ function fadeSwap(el,html,after){if(calm){el.innerHTML=html;after&&after();retur
  const audList=ids=>ids.length?ids.map(audName).join(' · '):'Assessed location by location.';
  const srcLine=k=>{const s=SRC[k];return s.url?`<a href="${s.url}" target="_blank" rel="noopener" style="color:var(--acc)">${s.name}</a>, ${s.date}`:`${s.name}`};
  /* venue mix */
- $('#vMix').innerHTML=`<div class="vmh"><div><p class="nm">432</p><p class="sm">installed locations</p></div><div><p class="nm">7,276</p><p class="sm">tabletop units</p></div><div><p class="nm">${pc1(inv.groups[0].n+inv.groups[1].n,TOT).replace('.0','')}</p><p class="sm">in the two principal chains</p></div></div>
+ $('#vMix').innerHTML=`<div class="vmh"><div><p class="nm">${INV.venues.toLocaleString('en-CA')}</p><p class="sm">installed locations</p></div><div><p class="nm">${INV.units.toLocaleString('en-CA')}</p><p class="sm">tabletop units</p></div><div><p class="nm">${pc1(inv.groups[0].n+inv.groups[1].n,TOT).replace('.0','')}</p><p class="sm">in the two principal chains</p></div></div>
   <div class="vbar" role="group" aria-label="Venue mix by share of locations">${inv.groups.map(g=>`<button type="button" data-g="${g.id}" style="flex:${g.n} 1 0;background:${g.col};${g.id==='oth'?'color:var(--ink);padding:.8em .4em':''}" aria-label="${g.name}: ${pc1(g.n,TOT)} of locations">${g.id==='oth'?'':`<b>${pc1(g.n,TOT)}</b><span>${g.name}</span>`}</button>`).join('')}</div>
   <div class="vleg">${inv.groups.map(g=>`<i style="background:${g.col}"></i><span>${g.name}</span><span class="r"></span><span class="r">${pc1(g.n,TOT)}</span>`).join('')}</div>
   `;
@@ -1972,10 +1987,15 @@ function fadeSwap(el,html,after){if(calm){el.innerHTML=html;after&&after();retur
 })();
 
 navState(0);
-fetch('data.json').then(r=>r.json()).then(d=>{V=d.pts.map(v=>{let m=null,b=46;for(const[k,c]of Object.entries(METROS)){const x=km(c,[v.lat,v.lon]);if(x<b){b=x;m=k}}return{...v,m}});draw(d);updateNet();fromHash();fit();startDrift();renderSC()}).catch(()=>{sync();fromHash()});
+fetch('data.json').then(r=>r.json()).then(d=>{if(OGI&&OGI.points&&OGI.points.length)d.pts=OGI.points;V=d.pts.map(v=>{let m=null,b=46;for(const[k,c]of Object.entries(METROS)){const x=km(c,[v.lat,v.lon]);if(x<b){b=x;m=k}}return{...v,m}});draw(d);updateNet();fromHash();fit();startDrift();renderSC()}).catch(()=>{sync();fromHash()});
 
+/* version creative on screens without WebGL (flat images and canvases) */
+if(OGV&&OGV.creatives)for(const[id,o]of Object.entries(OGV.creatives)){const pg=document.getElementById(id);if(!pg)continue;
+  const mk=cls=>{let el;if(o.type==='video'){el=document.createElement('video');Object.assign(el,{muted:true,loop:true,playsInline:true,autoplay:true,src:o.url});el.setAttribute('muted','')}else{el=new Image();el.src=o.url;el.alt=''}el.className=cls;return el};
+  pg.querySelectorAll('img.scr').forEach(im=>{if(o.type==='video')im.replaceWith(mk(im.className));else{im.src=o.url;im.removeAttribute('srcset')}});
+  new MutationObserver(()=>pg.querySelectorAll('canvas.xflat').forEach(c=>c.replaceWith(mk('xflat')))).observe(pg,{childList:true,subtree:true});pg.querySelectorAll('canvas.xflat').forEach(c=>c.replaceWith(mk('xflat')))}
 /* bridge for the analytics script (this block keeps everything else private) */
-window.__og={PATH_MODE,pages,cur,idFromURL,esc,planner:()=>plLast};
+window.__og={PATH_MODE,pages,cur,idFromURL,esc,planner:()=>plLast,version:OGV?OGV.slug:null};
 }
 </script>
 <!-- usage analytics + optional sign-up: active only on the hosted site (per-slide paths), never in the offline copy or the Claude viewer -->
@@ -2012,7 +2032,7 @@ window.OG_CONFIG={draw:{enabled:false,prize:'$100 gift card',rulesUrl:'/contest-
  const sentCtx=SS('og_ctx_'+sid);let q=[],maxIdx=0;
  const track=(n,o={})=>{q.push({t:Date.now(),n,s:o.s,i:o.i,l:o.l==null?undefined:String(o.l).slice(0,160),v:o.v==null?undefined:String(o.v).slice(0,200),x:o.x,d:o.d});SS('og_last',String(Date.now()));if(q.length>=40)flush()};
  window.ogTrack=track;
- function payload(){const p={vid,sid,ref,internal:ckInternal||LS('og_internal')==='1',duration:Date.now()-t0,maxIndex:maxIdx,events:q.splice(0,150)};if(!SS('og_ctx_'+sid)){p.ctx=ctx;SS('og_ctx_'+sid,'1')}return p}
+ function payload(){const p={vid,sid,ref,version:G.version||undefined,internal:ckInternal||LS('og_internal')==='1',duration:Date.now()-t0,maxIndex:maxIdx,events:q.splice(0,150)};if(!SS('og_ctx_'+sid)){p.ctx=ctx;SS('og_ctx_'+sid,'1')}return p}
  function flush(final){if(!q.length&&!final)return;const p=payload(),body=JSON.stringify(p);
   if(final&&navigator.sendBeacon){try{if(navigator.sendBeacon(C.endpoint,new Blob([body],{type:'application/json'})))return}catch(e){}}
   fetch(C.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:body.length<60000}).catch(()=>{q=p.events.concat(q).slice(-300)})}

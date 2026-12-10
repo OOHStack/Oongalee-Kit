@@ -3,7 +3,7 @@
 A static, single-page presentation with an interactive media planner. No build step.
 
 ## Structure
-- `index.html`: the deck (slides, styles, controllers)
+- `deck.html`: the deck template (slides, styles, controllers). `api/render.mjs` serves it with live data; `/deck` serves it raw.
 - `lib/planner-engine.js`: planner recommendation engine (pure functions, editable configuration at the top)
 - `lib/gsap.min.js`, `lib/three.min.js`: vendored libraries
 - `data.json`, `provinces.json`: network map data
@@ -64,3 +64,10 @@ Vercel: framework preset "Other", no build command, output directory = repositor
 - Monthly draw: `window.OG_CONFIG.draw` in `index.html`. Keep `enabled: false` until official contest rules are published.
 - Tests: `node tests/planner-engine.test.js`; `DATABASE_URL=postgres://... node tests/api.test.mjs`.
 - Privacy notice: `/privacy` (`privacy.html`).
+
+## Content management (/admin)
+- **Inventory**: upload an Excel/CSV venue list (columns are mapped on screen; template provided) or adjust totals and province/market breakouts by hand. Drives the venue and unit numbers, province counts, market counts and map dots in the deck.
+- **Rate card**: standard CPM, national weekly package, premiums note and investment-guideline minimums. Feeds the planner and the Buying guidelines slide. Untick "Use these rates in the deck" to keep them backend-only.
+- **Versions**: `/{link}` and `/{link}/{slide}` serve an agency- and client-specific deck: agency and client names, screen creative per slide (image or MP4 in Vercel Blob), hidden slides, planner defaults and rate overrides. `talon` is created automatically.
+- Deck pages are cached at the edge for 60 seconds, so saved changes appear within a minute.
+- Storage: Postgres (`DATABASE_URL`) for data, Vercel Blob (`BLOB_READ_WRITE_TOKEN`) for uploaded creative.

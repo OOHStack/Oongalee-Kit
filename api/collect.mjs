@@ -30,14 +30,14 @@ export default async function handler(req, res) {
     await client.query('begin');
     await client.query(`insert into og_visitors (vid, ref, internal) values ($1,$2,$3)
       on conflict (vid) do update set last_seen = now(), ref = coalesce(og_visitors.ref, excluded.ref), internal = og_visitors.internal or excluded.internal`, [vid, str(body.ref, 80), internal]);
-    await client.query(`insert into og_sessions (sid, vid, ref, utm_source, utm_medium, utm_campaign, utm_content, referrer_host, landing_slide, device, os, browser, viewport, lang, tz, country, region, city, duration_ms, max_index, internal)
-      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+    await client.query(`insert into og_sessions (sid, vid, ref, utm_source, utm_medium, utm_campaign, utm_content, referrer_host, landing_slide, device, os, browser, viewport, lang, tz, country, region, city, duration_ms, max_index, internal, version)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
       on conflict (sid) do update set last_at = now(), duration_ms = greatest(og_sessions.duration_ms, excluded.duration_ms),
         max_index = greatest(og_sessions.max_index, excluded.max_index), internal = og_sessions.internal or excluded.internal`,
       [sid, vid, str(body.ref, 80), str(c.utm_source, 80), str(c.utm_medium, 80), str(c.utm_campaign, 120), str(c.utm_content, 120), str(c.referrer, 120), str(c.landing, 40),
        u.device, u.os, u.browser, str(c.viewport, 20), str(c.lang, 20), str(c.tz, 40),
        hdr(req, 'x-vercel-ip-country'), hdr(req, 'x-vercel-ip-country-region'), hdr(req, 'x-vercel-ip-city'),
-       Math.max(0, Math.min(864e5, Math.round(+body.duration || 0))), Math.max(0, Math.min(500, Math.round(+body.maxIndex || 0))), internal]);
+       Math.max(0, Math.min(864e5, Math.round(+body.duration || 0))), Math.max(0, Math.min(500, Math.round(+body.maxIndex || 0))), internal, /^[a-z0-9-]{1,40}$/.test(body.version || '') ? body.version : null]);
     const rows = [];
     for (const e of events) {
       if (!e || !NAME.test(e.n || '')) continue;

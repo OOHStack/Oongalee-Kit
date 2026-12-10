@@ -31,6 +31,15 @@ create table if not exists og_leads (
   id bigserial primary key, vid text unique, sid text, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
   name text, email text, company text, client text, consent_contact boolean not null default false, draw_entry boolean not null default false, ref text);
 create index if not exists og_leads_email on og_leads(lower(email));
+alter table og_sessions add column if not exists version text;
+create table if not exists og_settings (key text primary key, value jsonb not null, updated_at timestamptz not null default now());
+create table if not exists og_venues (
+  id bigserial primary key, name text, partner text, address text, city text, province text, market text,
+  units integer not null default 0, lat double precision, lon double precision, status text, updated_at timestamptz not null default now());
+create table if not exists og_versions (
+  slug text primary key, agency text not null, agency_short text, client text, category text, enabled boolean not null default true,
+  config jsonb not null default '{}'::jsonb, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+insert into og_versions (slug, agency, agency_short) select 'talon', 'Talon Canada', 'Talon' where not exists (select 1 from og_versions);
 `;
 export async function db() {
   const p = getPool();

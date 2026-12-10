@@ -4,8 +4,20 @@
   "trailingSlash": false,
   "rewrites": [
     {
+      "source": "/",
+      "destination": "/api/render"
+    },
+    {
       "source": "/:slide(at-a-glance|part-1|partners|occasion|network|audiences|audience-intelligence|part-2|compare|where-it-fits|direct-or-programmatic|part-3|options|mobile-response|interactive|checkout|live-sports|bespoke-creative|social-repurposing|category-ownership|adidas|michelob-ultra|part-4|calendar|sports-calendar|briefs|part-5|planner|how-to-buy|buying-guidelines|measurement|creative-specs|next-steps)",
-      "destination": "/"
+      "destination": "/api/render?s=:slide"
+    },
+    {
+      "source": "/:v([a-z0-9][a-z0-9-]{0,39})",
+      "destination": "/api/render?v=:v"
+    },
+    {
+      "source": "/:v([a-z0-9][a-z0-9-]{0,39})/:slide(at-a-glance|part-1|partners|occasion|network|audiences|audience-intelligence|part-2|compare|where-it-fits|direct-or-programmatic|part-3|options|mobile-response|interactive|checkout|live-sports|bespoke-creative|social-repurposing|category-ownership|adidas|michelob-ultra|part-4|calendar|sports-calendar|briefs|part-5|planner|how-to-buy|buying-guidelines|measurement|creative-specs|next-steps)",
+      "destination": "/api/render?v=:v&s=:slide"
     }
   ],
   "headers": [
@@ -27,5 +39,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/render.mjs": {
+      "includeFiles": "deck.html"
+    }
+  }
 }

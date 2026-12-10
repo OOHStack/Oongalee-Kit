@@ -7,6 +7,8 @@ const collect = (await import('../api/collect.mjs')).default, register = (await 
 const login = (await import('../api/admin/login.mjs')).default, stats = (await import('../api/admin/stats.mjs')).default;
 const timeline = (await import('../api/admin/timeline.mjs')).default, exp = (await import('../api/admin/export.mjs')).default;
 const { getPool } = await import('../api/_lib/db.mjs');
+const inventory = (await import('../api/admin/inventory.mjs')).default, ratecard = (await import('../api/admin/ratecard.mjs')).default, versions = (await import('../api/admin/versions.mjs')).default, render = (await import('../api/render.mjs')).default;
+process.chdir(new URL('..', import.meta.url).pathname);
 const call = async (h, { method = 'POST', url = '/', body, headers = {} } = {}) => {
   const req = Readable.from(body ? [Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))] : []);
   Object.assign(req, { method, url, headers: { host: 'deck.test', 'user-agent': 'Mozilla/5.0 (Macintosh) Chrome/130', 'x-vercel-ip-country': 'CA', 'x-vercel-ip-city': 'Toronto', ...headers } });
@@ -15,7 +17,7 @@ const call = async (h, { method = 'POST', url = '/', body, headers = {} } = {}) 
   await h(req, res); let j = null; try { j = JSON.parse(out.body) } catch {} return { ...out, json: j };
 };
 let n = 0; const t = async (name, f) => { try { await f(); n++; console.log('ok  ', name) } catch (e) { console.log('FAIL', name, e.message); process.exitCode = 1 } };
-const pool = getPool(); await pool.query('drop table if exists og_events, og_sessions, og_visitors, og_leads');
+const pool = getPool(); await pool.query('drop table if exists og_events, og_sessions, og_visitors, og_leads, og_settings, og_venues, og_versions');
 const vid = 'v-' + Math.random().toString(36).slice(2, 12), sid = 's-' + Math.random().toString(36).slice(2, 12), now = Date.now();
 await t('collect rejects GET and bad ids', async () => { assert.equal((await call(collect, { method: 'GET' })).status, 405); assert.equal((await call(collect, { body: { vid: 'x', sid: 'y' } })).status, 400) });
 await t('collect rejects cross-origin', async () => { assert.equal((await call(collect, { body: { vid, sid }, headers: { origin: 'https://evil.example' } })).status, 403) });
@@ -59,4 +61,31 @@ await t('csv export escapes formulas', async () => {
   await call(register, { body: { vid: 'v-formula001', name: '=HYPERLINK("x")', email: 'f@x.co', company: 'Co' } });
   const r = await call(exp, { method: 'GET', url: '/api/admin/export?type=leads', headers: { cookie } }); assert.equal(r.status, 200); assert(r.body.includes(`"'=HYPERLINK(""x"")"`));
 });
+
+await t('inventory needs admin', async () => { assert.equal((await call(inventory, { method: 'GET' })).status, 401) });
+await t('inventory preview and replace', async () => {
+  const rows = [{ name: 'A', city: 'Toronto', province: 'Ontario', units: '20' }, { name: 'B', city: 'Calgary', province: 'AB', units: 10, status: 'Closed' }, { name: 'C', city: 'Nowhere', province: 'ON', units: 5 }];
+  let r = await call(inventory, { body: { mode: 'preview', rows }, headers: { cookie } }); assert.equal(r.status, 200); assert.equal(r.json.summary.venues, 2); assert.equal(r.json.summary.units, 25); assert(r.json.issueCount >= 1);
+  r = await call(inventory, { body: { mode: 'replace', rows, asOf: '2026-12-01' }, headers: { cookie } }); assert.equal(r.status, 200); assert.equal(r.json.inventory.venues, 2);
+  r = await call(inventory, { method: 'GET', headers: { cookie } }); assert.equal(r.json.venues.length, 3);
+});
+await t('manual summary keeps list mode and validates', async () => {
+  let r = await call(inventory, { body: { mode: 'summary', summary: { venues: 0 } }, headers: { cookie } }); assert.equal(r.status, 400);
+  r = await call(inventory, { body: { mode: 'summary', summary: { venues: 440, units: 7400, provinces: { Ontario: { venues: 120, units: 2000 } }, markets: [{ market: 'Greater Toronto', province: 'ON', venues: 30, units: 500 }] } }, headers: { cookie } });
+  assert.equal(r.status, 200); assert.equal(r.json.inventory.provinces.ON.venues, 120); assert.equal(r.json.inventory.mode, 'list+manual');
+});
+await t('rate card cleans values', async () => { const r = await call(ratecard, { body: { cpm: '12.5', weeklyRate: '-3', thresholds: { pilot: '20000', national: 'abc' } }, headers: { cookie } }); assert.equal(r.json.ratecard.cpm, 12.5); assert.equal(r.json.ratecard.weeklyRate, null); assert.equal(r.json.ratecard.thresholds.pilot, 20000); assert.equal(r.json.ratecard.thresholds.national, null) });
+await t('versions validate slugs and creative urls', async () => {
+  let r = await call(versions, { body: { isNew: true, slug: 'planner', agency: 'X' }, headers: { cookie } }); assert.equal(r.status, 400);
+  r = await call(versions, { body: { isNew: true, slug: 'api', agency: 'X' }, headers: { cookie } }); assert.equal(r.status, 400);
+  r = await call(versions, { body: { isNew: true, slug: 'acme-co', agency: "Acme's <Agency>", agency_short: 'Acme', client: 'Brand', config: { hidden: ['briefs', 'cover', 'zzz'], ratecard: { cpm: 9 }, creatives: { checkout: { url: 'https://evil.example/x.jpg' }, cover: { url: 'https://abc.public.blob.vercel-storage.com/creative/acme/cover.jpg', type: 'image' } } } }, headers: { cookie } });
+  assert.equal(r.status, 200); assert.deepEqual(r.json.version.config.hidden, ['briefs']); assert.deepEqual(Object.keys(r.json.version.config.creatives), ['cover']);
+  r = await call(versions, { body: { isNew: true, slug: 'acme-co', agency: 'Y' }, headers: { cookie } }); assert.equal(r.status, 409);
+});
+await t('render generic: no agency name, data injected', async () => { const r = await call(render, { method: 'GET', url: '/api/render?s=planner' }); assert.equal(r.status, 200); assert(!/Talon/.test(r.body.replace(/window\.OG_DATA=[^\n]*/, ''))); assert(/window\.OG_DATA=/.test(r.body)); assert(/"venues":440/.test(r.body)); assert(/<base href="\/">/.test(r.body)) });
+await t('render version: names swapped safely, slide hidden, rates merged', async () => { const r = await call(render, { method: 'GET', url: '/api/render?v=acme-co' }); assert.equal(r.status, 200); assert(r.body.includes('Prepared for Acme’s Agency · Brand')); assert(!r.body.includes('<Agency>')); assert(r.body.includes('<section class="page" id="briefs" hidden')); assert(/"cpm":9/.test(r.body)) });
+await t('render unknown version 404', async () => { const r = await call(render, { method: 'GET', url: '/api/render?v=nope-nope' }); assert.equal(r.status, 404) });
+await t('talon seeded', async () => { const r = await call(render, { method: 'GET', url: '/api/render?v=talon' }); assert.equal(r.status, 200); assert(r.body.includes('Prepared for Talon Canada')) });
+await t('analytics version filter', async () => { await call(collect, { body: { vid: 'v-acmevis01', sid: 's-acmeses01', version: 'acme-co', events: [{ n: 'slide_view', s: 'cover', i: 0 }] } }); const j = (await call(stats, { method: 'GET', url: '/api/admin/stats?v=acme-co', headers: { cookie } })).json; assert.equal(j.kpis.sessions, 1); const g = (await call(stats, { method: 'GET', url: '/api/admin/stats?v=_generic', headers: { cookie } })).json; assert.equal(g.kpis.sessions, 1) });
+
 await pool.end(); console.log(n + ' passed');

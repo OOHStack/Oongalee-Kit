@@ -6,6 +6,7 @@
     "test": "node tests/planner-engine.test.js && node tests/api.test.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "pg": "^8.13.0"
   }
 }
