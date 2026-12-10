@@ -70,7 +70,8 @@ export default async function handler(req, res) {
       data.contact = await contactEmail(pool);
       data.sender = await senderOf(pool);
       const g = await giveawaySettings(pool);
-      if (g.enabled && g.sponsor && g.contact) data.giveaway = { prize: g.prize, minMinutes: g.minMinutes, rulesUrl: '/contest-rules' };
+      if (g.enabled && g.sponsor && g.contact) data.giveaway = { prize: g.prize, value: +g.prizeValue || 0, examples: g.prizeExamples || '', minMinutes: g.minMinutes, rulesUrl: '/contest-rules' };
+      else if (g.thanksOn) data.thanks = { examples: g.thanksExamples || '' };
       if (rc && rc.showInDeck !== false) data.ratecard = { cpm: rc.cpm, weeklyRate: rc.weeklyRate, thresholds: rc.thresholds || {}, asOf: rc.asOf, premiumNote: rc.premiumNote };
       if (vslug) {
         const r = validSlug(vslug) ? (await pool.query('select * from og_versions where slug=$1 and enabled', [vslug])).rows[0] : null;

@@ -26,7 +26,7 @@ export default async function handler(req, res) {
   const g = await giveawaySettings(pool), prize = h(d.prize || g.prize), month = h(monthLabel(d.month)), C = d.claim || {};
   const hidden = `<input type="hidden" name="t" value="${h(t)}">`;
   if (d.claim_at || C.result) {
-    if (C.result === 'won') return res.end(page('Claimed', `<h1>You’ve claimed your prize</h1><p>${C.choice === 'charity' ? `We’ll make a ${prize} donation to ${h(C.charity)} in your name` : `We’ll send your ${prize} to your work email`} within 10 business days. Thanks for using the deck.</p>`));
+    if (C.result === 'won') return res.end(page('Claimed', `<h1>You’ve claimed your prize</h1><p>${C.choice === 'charity' ? `We’ll make a donation of the same value as the ${prize} to ${h(C.charity)} in your name` : `We’ll be in touch to get your ${prize} to you`} within 10 business days. Thanks for using the deck.</p>`));
     return res.end(page('Claim closed', `<h1>This claim is closed</h1><p>${C.result === 'ineligible' ? 'Thanks for letting us know. Under the rules this prize goes to another entrant.' : C.result === 'timeout' ? 'The time for the skill-testing question ran out, so under the rules the prize goes to another entrant.' : 'The answer to the skill-testing question wasn’t correct, so under the rules the prize goes to another entrant.'}</p>`));
   }
   const deadline = new Date(new Date(d.drawn_at).getTime() + CLAIM_DAYS * 864e5);
@@ -59,9 +59,9 @@ export default async function handler(req, res) {
       const r = await pool.query(`update og_draws set claim = $2, claim_at = now(), status = case when $3 = 'won' then 'skill_passed' else status end where id=$1 and claim_at is null returning id`, [id, JSON.stringify(claim), result]);
       if (r.rowCount) {
         const a = await alertSettings(pool).catch(() => null);
-        if (a) await postAlert(a.webhook, `Giveaway claim for ${plain(monthLabel(d.month))}: ${plain(C.name || d.winner_name)} ${result === 'won' ? `answered correctly and chose ${C.choice === 'charity' ? 'a donation to ' + plain(C.charity) : 'the gift card'}.` : result === 'timeout' ? 'ran out of time on the skill question.' : 'answered the skill question incorrectly.'} ${siteUrl(req)}/admin#gwV`);
+        if (a) await postAlert(a.webhook, `Giveaway claim for ${plain(monthLabel(d.month))}: ${plain(C.name || d.winner_name)} ${result === 'won' ? `answered correctly and chose ${C.choice === 'charity' ? 'a donation to ' + plain(C.charity) : 'the prize'}.` : result === 'timeout' ? 'ran out of time on the skill question.' : 'answered the skill question incorrectly.'} ${siteUrl(req)}/admin#gwV`);
       }
-      if (result === 'won') return res.end(page('Congratulations', `<p class="k">${month} giveaway</p><h1>Correct, and congratulations!</h1><p>${C.choice === 'charity' ? `We’ll make a ${prize} donation to ${h(C.charity)} in your name` : `We’ll send your ${prize} to your work email`} within 10 business days.${C.publicity ? ' Thanks for letting us share your win.' : ' We won’t name you in any announcement.'}</p>`));
+      if (result === 'won') return res.end(page('Congratulations', `<p class="k">${month} giveaway</p><h1>Correct, and congratulations!</h1><p>${C.choice === 'charity' ? `We’ll make a donation of the same value as the ${prize} to ${h(C.charity)} in your name` : `We’ll be in touch to get your ${prize} to you`} within 10 business days.${C.publicity ? ' Thanks for letting us share your win.' : ' We won’t name you in any announcement.'}</p>`));
       return res.end(page('Claim closed', `<h1>${result === 'timeout' ? 'Time ran out' : 'That answer isn’t correct'}</h1><p>Under the rules, only one attempt within ${ANSWER_SECONDS / 60} minutes is allowed, so this prize goes to another entrant. Thanks for taking part.</p>`));
     }
     const left = ANSWER_SECONDS + 15 - Math.round((Date.now() - new Date(d.claim_opened_at).getTime()) / 1000);

@@ -40,7 +40,7 @@ export default async function handler(req, res) {
     const person = (await pool.query('select * from og_people where id=$1', [id])).rows[0];
     if (!person) return send(res, 404, { ok: false, error: 'Not found. They may have been merged or deleted.' });
     const P = await personScope(pool, { personId: id });
-    const [notes, signups, links, questions, sessions, events, draws] = await Promise.all([
+    const [notes, signups, links, questions, sessions, events, draws, thanks] = await Promise.all([
       pool.query('select * from og_notes where person_id=$1 order by ts desc', [id]),
       pool.query('select id, vid, name, email, company, client, created_at, consent_contact, consent_at, consent_text, draw_entry from og_leads where person_id=$1 order by created_at', [id]),
       pool.query(`select r.*, (select count(*)::int from og_sessions s where s.ref = r.token and not s.internal) visits, (select max(last_at) from og_sessions s where s.ref = r.token and not s.internal) last_open
@@ -48,10 +48,11 @@ export default async function handler(req, res) {
       pool.query('select * from og_questions where person_id=$1 order by created_at desc', [id]),
       pool.query('select * from og_sessions where (vid = any($1) or ref = any($2)) order by started_at desc limit 100', [P.vids, P.tokens]),
       pool.query(`select e.sid, e.ts, e.name, e.slide, e.label, e.value, e.num from og_events e join og_sessions s on s.sid = e.sid where (s.vid = any($1) or s.ref = any($2)) order by e.ts desc limit 1200`, [P.vids, P.tokens]),
-      pool.query('select month, prize, status from og_draws where lead_id = any($1) and not practice order by month desc', [P.leadIds])]);
+      pool.query('select month, prize, status from og_draws where lead_id = any($1) and not practice order by month desc', [P.leadIds]),
+      pool.query("select month, what, value, status from og_thanks where person_id=$1 and status <> 'declined' order by created_at desc", [id])]);
     const cons = signups.rows.filter(x => x.consent_contact).sort((a, b) => new Date(b.consent_at) - new Date(a.consent_at))[0];
     return send(res, 200, { ok: true, email_status: emailStatus({ ...person, consent: !!cons, consent_at: cons && cons.consent_at }), unsub: unsubLink(siteUrl(req), id), bases: BASES, person, emails: P.emails.sort((a, b) => (a === person.email ? -1 : b === person.email ? 1 : a.localeCompare(b))), notes: notes.rows, signups: signups.rows,
-      links: links.rows, questions: questions.rows, sessions: sessions.rows, events: events.rows, draws: draws.rows, stages: STAGES, kinds: KINDS });
+      links: links.rows, questions: questions.rows, sessions: sessions.rows, events: events.rows, draws: draws.rows, thanks: thanks.rows, stages: STAGES, kinds: KINDS });
   }
   if (req.method !== 'POST') return send(res, 405, { ok: false });
   if (!sameOrigin(req)) return send(res, 403, { ok: false });

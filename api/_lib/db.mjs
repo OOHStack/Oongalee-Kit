@@ -62,6 +62,10 @@ alter table og_draws add column if not exists skill_a integer;
 alter table og_draws add column if not exists claim_opened_at timestamptz;
 alter table og_draws add column if not exists claim_at timestamptz;
 alter table og_draws add column if not exists claim jsonb;
+create table if not exists og_thanks (
+  id bigserial primary key, created_at timestamptz not null default now(), month text not null, person_id bigint, lead_id bigint,
+  name text, company text, what text not null, value numeric, status text not null default 'planned', notes text, by_name text);
+create index if not exists og_thanks_person on og_thanks(person_id);
 create table if not exists og_questions (
   id bigserial primary key, created_at timestamptz not null default now(), vid text, sid text, slide text, version text, ref text,
   name text, email text, company text, question text not null, status text not null default 'open', notes text, answered_at timestamptz, internal boolean not null default false);

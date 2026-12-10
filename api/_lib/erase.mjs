@@ -27,6 +27,7 @@ export async function erasePerson(pool, seed) {
     const ss = (await c.query('delete from og_sessions where vid = any($1) or ref = any($2)', [V, T])).rowCount;
     await c.query('delete from og_visitors where vid = any($1)', [V]);
     await c.query("update og_draws set winner_name='Removed on request', winner_company=null, lead_id=null where lead_id = any($1)", [L]);
+    await c.query("update og_thanks set name='Removed on request', company=null, lead_id=null, person_id=null, notes=null where lead_id = any($1) or person_id=$2", [L, pid]);
     const ld = (await c.query('delete from og_leads where id = any($1) or person_id=$2', [L, pid])).rowCount;
     const rc = (await c.query('delete from og_recipients where token = any($1) or person_id=$2', [T, pid])).rowCount;
     const qs = (await c.query('delete from og_questions where vid = any($1) or ref = any($2) or lower(email) = any($3) or person_id=$4', [V, T, E, pid])).rowCount;

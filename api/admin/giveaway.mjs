@@ -3,10 +3,11 @@ import crypto from 'node:crypto';
 import { db } from '../_lib/db.mjs';
 import { send, readJson, requireAdmin, sameOrigin, str } from '../_lib/http.mjs';
 import { setSetting } from '../_lib/settings.mjs';
-import { giveawaySettings, eligible, MONTH, monthTO, shortName } from '../_lib/giveaway.mjs';
+import { giveawaySettings, eligible, active, MONTH, monthTO, shortName } from '../_lib/giveaway.mjs';
 import { claimLink, skillQuestion } from '../_lib/claim.mjs';
 import { siteUrl } from '../_lib/alerts.mjs';
-const STATUS = ['drawn', 'contacted', 'skill_passed', 'prize_sent', 'void'];
+const STATUS = ['drawn', 'contacted', 'skill_passed', 'prize_sent', 'void'], TSTATUS = ['planned', 'sent', 'declined'];
+const val = v => { const n = Math.round(+v); return Number.isFinite(n) && n > 0 && n < 100000 ? n : null; };
 export default async function handler(req, res) {
   const ADM = await requireAdmin(req);
   if (!ADM) return send(res, 401, { ok: false });
@@ -23,13 +24,16 @@ export default async function handler(req, res) {
     const month = MONTH.test(u.searchParams.get('month') || '') ? u.searchParams.get('month') : null;
     const draws = (await pool.query('select d.*, l.email from og_draws d left join og_leads l on l.id = d.lead_id where not d.practice order by d.month desc, d.drawn_at desc')).rows.map(view);
     const pool_ = month ? (await eligible(pool, month, g)).map(r => ({ ...r, display: shortName(r.name, g.fullNames) })) : null;
-    return send(res, 200, { ok: true, settings: g, current: monthTO(), draws, month, eligible: pool_ });
+    const thanks = (await pool.query('select t.*, coalesce(l.email, p.email) email from og_thanks t left join og_leads l on l.id = t.lead_id left join og_people p on p.id = t.person_id order by t.created_at desc limit 300')).rows;
+    const act = month ? await active(pool, month) : null;
+    return send(res, 200, { ok: true, settings: g, current: monthTO(), draws, month, eligible: pool_, thanks, active: act });
   }
   if (req.method !== 'POST') return send(res, 405, { ok: false });
   if (!sameOrigin(req)) return send(res, 403, { ok: false });
   let b; try { b = await readJson(req, 16 * 1024); } catch { return send(res, 400, { ok: false }); }
   if (b.op === 'settings') {
-    const n = { enabled: !!b.enabled, prize: str(b.prize, 60) || g.prize, minMinutes: Math.max(0, Math.min(120, Math.round(+b.minMinutes || 0))),
+    const n = { enabled: !!b.enabled, prize: str(b.prize, 60) || g.prize, prizeValue: val(b.prizeValue) || g.prizeValue, prizeExamples: str(b.prizeExamples, 140) || '',
+      thanksOn: !!b.thanksOn, thanksExamples: str(b.thanksExamples, 140) || '', minMinutes: Math.max(0, Math.min(120, Math.round(+b.minMinutes || 0))),
       sponsor: str(b.sponsor, 120) || '', contact: str(b.contact, 120) || '', region: str(b.region, 80) || g.region,
       excludeWinnersMonths: Math.max(0, Math.min(36, Math.round(+b.excludeWinnersMonths || 0))), fullNames: !!b.fullNames };
     if (n.contact && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(n.contact)) return send(res, 400, { ok: false, error: 'Enter a valid contact email for the rules.' });
@@ -57,9 +61,9 @@ export default async function handler(req, res) {
       const pool_ = (await eligible(c, month, g)).filter(r => !excluded.includes(+r.id));
       if (!pool_.length) { await c.query('rollback'); return send(res, 400, { ok: false, error: 'No eligible entries for that month.' }); }
       const w = pool_[crypto.randomInt(pool_.length)];
-      const sq = skillQuestion();
+      const sq = skillQuestion(), prize = str(b.prize, 120) || g.prize;
       const d = (await c.query(`insert into og_draws (month, prize, lead_id, winner_name, winner_company, entries, entrant_ids, skill_q, skill_a) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning *`,
-        [month, g.prize, w.id, w.name, w.company, pool_.length, JSON.stringify(pool_.map(r => +r.id)), sq.q, sq.a])).rows[0];
+        [month, prize, w.id, w.name, w.company, pool_.length, JSON.stringify(pool_.map(r => +r.id)), sq.q, sq.a])).rows[0];
       await c.query('commit');
       return send(res, 200, { ok: true, draw: view(d), index: pool_.findIndex(r => r.id === w.id), entries: pool_.length });
     } catch (e) { await c.query('rollback').catch(() => {}); console.error('draw', e.message); return send(res, 500, { ok: false, error: 'The draw failed. Nothing was recorded.' }); }
@@ -70,6 +74,30 @@ export default async function handler(req, res) {
     if (b.status === 'void' && !str(b.reason, 200)) return send(res, 400, { ok: false, error: 'Give a reason.' });
     await pool.query('update og_draws set status=$2, notes=coalesce($3, notes), void_reason=case when $2=\'void\' then $4 else void_reason end where id=$1 and not practice', [+b.id || 0, b.status, str(b.notes, 500), str(b.reason, 200)]);
     return send(res, 200, { ok: true });
+  }
+  if (b.op === 'drawPrize') {
+    /* what this month's prize actually is, e.g. "Leafs tickets for two"; fixed once the winner has claimed */
+    const p = str(b.prize, 120); if (!p) return send(res, 400, { ok: false, error: 'Describe the prize.' });
+    const r = await pool.query("update og_draws set prize=$2 where id=$1 and not practice and claim_at is null and status <> 'void' returning id", [+b.id || 0, p]);
+    return send(res, r.rowCount ? 200 : 409, { ok: !!r.rowCount, error: r.rowCount ? undefined : 'The prize can’t be changed after the winner has claimed.' });
+  }
+  /* discretionary thank-yous: you choose who, nobody enters, nothing is drawn */
+  if (b.op === 'thank') {
+    const what = str(b.what, 140); if (!what) return send(res, 400, { ok: false, error: 'Say what you’re giving.' });
+    const l = (await pool.query('select l.id, l.person_id, coalesce(p.name, l.name) name, coalesce(p.company, l.company) company from og_leads l left join og_people p on p.id = l.person_id where l.id=$1', [+b.leadId || 0])).rows[0];
+    if (!l) return send(res, 404, { ok: false, error: 'That person wasn’t found.' });
+    const t = (await pool.query('insert into og_thanks (month, person_id, lead_id, name, company, what, value, notes, by_name) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning *',
+      [MONTH.test(b.month || '') ? b.month : monthTO(), l.person_id, l.id, l.name, l.company, what, val(b.value), str(b.notes, 500), ADM.name || null])).rows[0];
+    return send(res, 200, { ok: true, thanks: t });
+  }
+  if (b.op === 'thankStatus') {
+    if (!TSTATUS.includes(b.status)) return send(res, 400, { ok: false });
+    const r = await pool.query('update og_thanks set status=$2, notes=coalesce($3, notes) where id=$1 returning id', [+b.id || 0, b.status, str(b.notes, 500)]);
+    return send(res, r.rowCount ? 200 : 404, { ok: !!r.rowCount });
+  }
+  if (b.op === 'thankDelete') {
+    const r = await pool.query('delete from og_thanks where id=$1', [+b.id || 0]);
+    return send(res, r.rowCount ? 200 : 404, { ok: !!r.rowCount });
   }
   if (b.op === 'resetClaim') {
     /* lets the winner start over, e.g. if their connection dropped mid-question; a new question is set */

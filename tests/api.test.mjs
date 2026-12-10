@@ -178,7 +178,7 @@ await t('giveaway settings need sponsor and contact to turn on', async () => {
   r = await call(render, { method: 'GET', url: '/api/render' }); assert(/"giveaway":null/.test(r.body));
   r = await call(render, { method: 'GET', url: '/api/render?page=rules' }); assert(/no giveaway running/.test(r.body));
   r = await call(giveaway, { body: { op: 'settings', enabled: true, prize: '$100 gift card', minMinutes: 3, sponsor: 'Oongalee Media Inc.', contact: 'giveaway@oongalee.ca', excludeWinnersMonths: 12 }, headers: { cookie } }); assert.equal(r.status, 200);
-  r = await call(render, { method: 'GET', url: '/api/render' }); assert(/"giveaway":\{"prize":"\$100 gift card","minMinutes":3/.test(r.body));
+  r = await call(render, { method: 'GET', url: '/api/render' }); assert(/"giveaway":\{"prize":"\$100 gift card","value":100,"examples":"","minMinutes":3/.test(r.body));
   r = await call(render, { method: 'GET', url: '/api/render?page=rules' }); assert(/Oongalee Media Inc\./.test(r.body) && /skill-testing/.test(r.body) && /at least 3 minutes/.test(r.body));
 });
 await t('eligibility: opted in, active enough, one per email', async () => {
@@ -227,6 +227,29 @@ await t('winner claim: details, timed skill question, one attempt, recorded in t
   r = await call(claimH, { url: '/claim', body: form({ t: tk, op: 'answer', answer: String((await pool.query('select skill_a from og_draws where id=$1', [d.id])).rows[0].skill_a + 1) }) });
   assert(r.body.includes('isn’t correct')); assert.equal((await pool.query('select claim from og_draws where id=$1', [d.id])).rows[0].claim.result, 'wrong');
   const q = claimLib.skillQuestion(); assert.equal(q.a, Function('return ' + q.q.replace(/×/g, '*').replace(/−/g, '-'))());
+});
+await t('prize can vary: rules state the value; each draw names its own prize', async () => {
+  let r = await call(giveaway, { body: { op: 'settings', enabled: true, prize: 'prize worth $150', prizeValue: 150, prizeExamples: 'lunch for your team, game tickets or a gift card', minMinutes: 3, sponsor: 'Oongalee Media Inc.', contact: 'giveaway@oongalee.ca', excludeWinnersMonths: 12 }, headers: { cookie } });
+  assert.equal(r.status, 200);
+  r = await call(render, { method: 'GET', url: '/api/render?page=rules' }); assert(r.body.includes('approximate retail value of $150, such as lunch for your team, game tickets or a gift card'));
+  const d = (await pool.query("select * from og_draws where status <> 'void' and not practice")).rows[0];
+  await pool.query('update og_draws set claim_at = null, claim = null, claim_opened_at = null where id=$1', [d.id]);
+  assert.equal((await call(giveaway, { body: { op: 'drawPrize', id: d.id, prize: 'Leafs tickets for two' }, headers: { cookie } })).status, 200);
+  r = await call(claimH, { method: 'GET', url: '/claim?t=' + claimLib.claimToken(d.id) }); assert(r.body.includes('Leafs tickets for two'));
+  await pool.query('update og_draws set claim_at = now() where id=$1', [d.id]);
+  assert.equal((await call(giveaway, { body: { op: 'drawPrize', id: d.id, prize: 'Something else' }, headers: { cookie } })).status, 409);
+});
+await t('client thank-yous: off-draw deck note, active list, log and status', async () => {
+  let r = await call(giveaway, { body: { op: 'settings', enabled: false, prize: '$100 gift card', prizeValue: 100, thanksOn: true, thanksExamples: 'lunch or game tickets' }, headers: { cookie } }); assert.equal(r.status, 200);
+  r = await call(render, { method: 'GET', url: '/api/render' }); assert(/"giveaway":null/.test(r.body)); assert(r.body.includes('"thanks":{"examples":"lunch or game tickets"}'));
+  const lead = (await pool.query('select id from og_leads where vid is not null order by id limit 1')).rows[0];
+  const g = await call(giveaway, { method: 'GET', url: '/api/admin/giveaway?month=' + monthTO(), headers: { cookie } }); assert(Array.isArray(g.json.active)); assert(Array.isArray(g.json.thanks));
+  assert.equal((await call(giveaway, { body: { op: 'thank', leadId: lead.id, what: '' }, headers: { cookie } })).status, 400);
+  r = await call(giveaway, { body: { op: 'thank', leadId: lead.id, what: 'Lunch for their team', value: '120' }, headers: { cookie } }); assert.equal(r.status, 200); assert.equal(+r.json.thanks.value, 120);
+  assert.equal((await call(giveaway, { body: { op: 'thankStatus', id: r.json.thanks.id, status: 'sent' }, headers: { cookie } })).status, 200);
+  const g2 = await call(giveaway, { method: 'GET', headers: { cookie } }); assert.equal(g2.json.thanks[0].status, 'sent'); assert.equal(g2.json.thanks[0].by_name, 'Main account');
+  r = await call(giveaway, { body: { op: 'settings', enabled: false, thanksOn: false }, headers: { cookie } });
+  r = await call(render, { method: 'GET', url: '/api/render' }); assert(!r.body.includes('"thanks":{'));
 });
 await t('erasing a winner keeps the draw record but removes their name', async () => {
   const d = (await pool.query("select * from og_draws where status <> 'void'")).rows[0];
