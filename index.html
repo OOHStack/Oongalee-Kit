@@ -342,6 +342,21 @@ p,h1,h2,h3{margin:0}button,input,select{font:inherit;color:inherit}:focus-visibl
 .pltbs{color:#8A5A00;font-weight:600}
 .plnote{font-size:.88em;color:#63516F;margin-top:.8em;line-height:1.4}
 @media (max-width:899px),(orientation:portrait){.plw{grid-template-columns:1fr}.plscs{grid-template-columns:1fr}.plrec{grid-template-columns:1fr}.plg,.plg.c3,.placts2{grid-template-columns:1fr}.plg.c4,.plg.c5{grid-template-columns:1fr 1fr}.plov{position:fixed;padding:1em}}
+
+/* analytics notice and sign-up */
+.ogn{position:fixed;left:14px;bottom:8px;z-index:60;font:12px/1.3 Poppins,system-ui,sans-serif;color:#9C8AAE}.ogn a,.ogn button{color:#C7A6EF;font:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.ogr{color-scheme:light;position:fixed;right:18px;bottom:70px;z-index:70;width:min(430px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;background:#fff;color:#271A35;border-radius:16px;padding:20px 22px 16px;box-shadow:0 24px 60px rgba(0,0,0,.38);font:14px/1.4 Poppins,system-ui,sans-serif}
+.ogr[hidden]{display:none}.ogx{position:absolute;top:10px;right:12px;width:30px;height:30px;border-radius:50%;border:0;background:#F4EFF7;font-size:20px;cursor:pointer;color:#271A35}
+.ogk{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#70359B}.ogr h3{font-size:21px;font-weight:700;margin:4px 0 8px}
+.ogb{margin:0 0 10px;padding-left:18px;font-size:13px;color:#3B2C49}.ogb li{margin:3px 0}.ogdraw{background:#F6DFA8;color:#5E3B00;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:600;margin-bottom:10px}.ogdraw a{color:inherit}
+.ogf2{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-bottom:8px}.ogr label{display:block;font-size:12px;font-weight:600;color:#3B2C49}.ogr label i{font-weight:400;font-style:normal;color:#8E7BA3}
+.ogr input:not([type=checkbox]){display:block;width:100%;margin-top:3px;min-height:36px;border:1px solid #D6C9DF;border-radius:8px;padding:0 9px;font:inherit;font-size:14px;color:#271A35;background:#fff}
+.ogr input:focus-visible,.ogr button:focus-visible{outline:2px solid #70359B;outline-offset:1px}
+.ogc[hidden]{display:none!important}.ogc{display:flex!important;gap:8px;align-items:flex-start;font-weight:400!important;font-size:12.5px!important;margin:6px 0}.ogc input{margin-top:2px;accent-color:#70359B}
+.oghp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}
+.oga{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}.oga button{font:inherit;font-weight:600;border-radius:99px;padding:8px 16px;cursor:pointer;border:1px solid #D6C9DF;background:#fff;color:#271A35}.oga .ogp{background:#70359B;border-color:#70359B;color:#fff}
+#ogMsg{font-size:12.5px;color:#8C1F1F}.ogs{font-size:11.5px;color:#63516F;margin-top:10px}.ogs a{color:#70359B}.ogok{font-size:15px;font-weight:600;padding:10px 0}
+@media (max-width:520px){.ogf2{grid-template-columns:1fr}.ogr{right:12px;bottom:60px}.ogn{font-size:11px}}
 .xol{display:flex;flex-direction:column;align-items:center;gap:.9em}.xol .xostep{align-self:stretch;text-align:center}
 .xostep{font-size:1.1em;font-weight:600;color:var(--acc);min-height:1.4em;padding-left:.1em}.xostep::before{content:"";display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--acc);margin-right:.55em;vertical-align:.1em;animation:xpulse 1.4s infinite}
 @keyframes xpulse{50%{opacity:.3}}
@@ -997,7 +1012,7 @@ function closeMenu(back){menu.classList.remove('open');burger.setAttribute('aria
 burger.addEventListener('click',()=>menu.hidden||!menu.classList.contains('open')?openMenu():closeMenu(true));$('#mclose').addEventListener('click',()=>closeMenu(true));
 $('#mcols').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;closeMenu();go(+b.dataset.i)});
 menu.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();closeMenu(true)}if(e.key==='Tab'){const f=[...menu.querySelectorAll('button')].filter(x=>x.offsetParent);const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}}});
-function navState(i){$('#prog').style.width=((i+1)/pages.length*100)+'%';$('#pgn').textContent=String(i+1).padStart(2,'0')+' / '+pages.length;
+function navState(i){if(window.__ogSlide)try{window.__ogSlide(i)}catch(e){}$('#prog').style.width=((i+1)/pages.length*100)+'%';$('#pgn').textContent=String(i+1).padStart(2,'0')+' / '+pages.length;
   menu.querySelectorAll('button[data-i]').forEach(b=>b.setAttribute('aria-current',+b.dataset.i===i));$('#prev').disabled=i==0;$('#next').disabled=i==pages.length-1}
 const vq=matchMedia('(max-width:899px),(orientation:portrait)');const vert=()=>vq.matches;
 const cur=()=>{const r=deck.getBoundingClientRect();let b=0,bd=1e9;pages.forEach((p,i)=>{const q=p.getBoundingClientRect(),dd=Math.abs(vert()?q.top-r.top:q.left-r.left);if(dd<bd){bd=dd;b=i}});return b};
@@ -1958,7 +1973,104 @@ function fadeSwap(el,html,after){if(calm){el.innerHTML=html;after&&after();retur
 
 navState(0);
 fetch('data.json').then(r=>r.json()).then(d=>{V=d.pts.map(v=>{let m=null,b=46;for(const[k,c]of Object.entries(METROS)){const x=km(c,[v.lat,v.lon]);if(x<b){b=x;m=k}}return{...v,m}});draw(d);updateNet();fromHash();fit();startDrift();renderSC()}).catch(()=>{sync();fromHash()});
+
+/* bridge for the analytics script (this block keeps everything else private) */
+window.__og={PATH_MODE,pages,cur,idFromURL,esc,planner:()=>plLast};
 }
 </script>
+<!-- usage analytics + optional sign-up: active only on the hosted site (per-slide paths), never in the offline copy or the Claude viewer -->
+<div class="ogn" id="ogNotice" hidden>This deck measures how it&#8217;s used, to improve it. <a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <button type="button" id="ogRegOpen">Register</button></div>
+<div class="ogr" id="ogReg" role="dialog" aria-modal="false" aria-labelledby="ogRegT" hidden>
+ <button type="button" class="ogx" id="ogRegX" aria-label="Close">×</button>
+ <p class="ogk">For agency planners</p><h3 id="ogRegT">Get more from this deck</h3>
+ <ul class="ogb"><li>Your planner scenarios turned into a tailored proposal by the Oongalee team</li><li>Current rates and availability for your client&#8217;s markets</li><li>Updates when new markets and options launch</li></ul>
+ <p class="ogdraw" id="ogDraw" hidden></p>
+ <form id="ogForm" novalidate>
+  <div class="ogf2"><label>Name<input name="name" autocomplete="name" required maxlength="80"></label><label>Work email<input name="email" type="email" autocomplete="email" required maxlength="160"></label></div>
+  <div class="ogf2"><label>Company<input name="company" autocomplete="organization" required maxlength="120"></label><label>Client or brand <i>(optional)</i><input name="client" maxlength="120"></label></div>
+  <label class="ogc"><input type="checkbox" name="consent"> Oongalee may contact me about this deck and my plan.</label>
+  <label class="ogc" id="ogDrawC" hidden><input type="checkbox" name="draw"> <span id="ogDrawL">Enter me in the monthly draw.</span></label>
+  <input class="oghp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <div class="oga"><button type="submit" class="ogp">Register</button><button type="button" id="ogLater">Not now</button><span id="ogMsg" role="status"></span></div>
+  <p class="ogs">We use these details only for this deck and follow-up you agree to. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
+ </form>
+</div>
+<script>
+/* Edit here: monthly draw. Keep disabled until official contest rules are published at rulesUrl. */
+window.OG_CONFIG={draw:{enabled:false,prize:'$100 gift card',rulesUrl:'/contest-rules'},endpoint:'/api/collect',register:'/api/register'};
+(()=>{
+ const G=window.__og;if(!G||!G.PATH_MODE)return;const {pages,cur,idFromURL,esc}=G;
+ const C=window.OG_CONFIG,LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}},SS=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch(e){return null}};
+ const uid=p=>p+'-'+(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,12));
+ const qs=new URLSearchParams(location.search),ckInternal=/(^|;\s*)og_internal=1/.test(document.cookie);
+ let vid=LS('og_vid');if(!vid||!/^[a-z0-9-]{8,40}$/i.test(vid)){vid=uid('v');LS('og_vid',vid)}
+ let sid=SS('og_sid'),lastAct=+SS('og_last')||0;if(!sid||Date.now()-lastAct>30*60e3){sid=uid('s');SS('og_sid',sid);SS('og_t0',String(Date.now()))}
+ const t0=+SS('og_t0')||Date.now();
+ const refIn=(qs.get('r')||qs.get('ref')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,60);if(refIn&&!LS('og_ref'))LS('og_ref',refIn);const ref=refIn||LS('og_ref')||null;
+ const rh=(()=>{try{const h=new URL(document.referrer).host;return h&&h!==location.host?h:null}catch(e){return null}})();
+ let ctx={utm_source:qs.get('utm_source'),utm_medium:qs.get('utm_medium'),utm_campaign:qs.get('utm_campaign'),utm_content:qs.get('utm_content'),referrer:rh,landing:(idFromURL&&idFromURL())||'cover',viewport:innerWidth+'x'+innerHeight,lang:navigator.language,tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||'')};
+ const sentCtx=SS('og_ctx_'+sid);let q=[],maxIdx=0;
+ const track=(n,o={})=>{q.push({t:Date.now(),n,s:o.s,i:o.i,l:o.l==null?undefined:String(o.l).slice(0,160),v:o.v==null?undefined:String(o.v).slice(0,200),x:o.x,d:o.d});SS('og_last',String(Date.now()));if(q.length>=40)flush()};
+ window.ogTrack=track;
+ function payload(){const p={vid,sid,ref,internal:ckInternal||LS('og_internal')==='1',duration:Date.now()-t0,maxIndex:maxIdx,events:q.splice(0,150)};if(!SS('og_ctx_'+sid)){p.ctx=ctx;SS('og_ctx_'+sid,'1')}return p}
+ function flush(final){if(!q.length&&!final)return;const p=payload(),body=JSON.stringify(p);
+  if(final&&navigator.sendBeacon){try{if(navigator.sendBeacon(C.endpoint,new Blob([body],{type:'application/json'})))return}catch(e){}}
+  fetch(C.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:body.length<60000}).catch(()=>{q=p.events.concat(q).slice(-300)})}
+ setInterval(()=>flush(),8000);
+ /* slides: views, how people navigate, and active time on each */
+ let curI=-1,curStart=0,activeMs=0,visible=!document.hidden,lastNav='link';
+ const sid2=i=>pages[i]&&pages[i].id;
+ function endDwell(){if(curI<0)return;if(visible)activeMs+=Date.now()-curStart;curStart=Date.now();if(activeMs>400)track('slide_dwell',{s:sid2(curI),i:curI,x:Math.min(activeMs,30*60e3)});activeMs=0}
+ function onSlide(i){if(i===curI)return;endDwell();curI=i;curStart=Date.now();maxIdx=Math.max(maxIdx,i);track('slide_view',{s:sid2(i),i,v:lastNav});lastNav='scroll'}
+ window.__ogSlide=onSlide;
+ document.addEventListener('keydown',e=>{if(['ArrowRight','ArrowLeft','PageUp','PageDown','Home','End'].includes(e.key)&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))lastNav='key'},true);
+ document.addEventListener('click',e=>{const b=e.target.closest('#prev,#next');if(b)lastNav='button';if(e.target.closest('#menu button[data-i]'))lastNav='menu';if(e.target.closest('[data-go]'))lastNav='link'},true);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(visible&&curI>=0)activeMs+=Date.now()-curStart;visible=false;track('hidden',{s:sid2(curI),i:curI});flush(true)}else{visible=true;curStart=Date.now();track('visible',{s:sid2(curI),i:curI})}});
+ addEventListener('pagehide',()=>{endDwell();track('session_end',{s:sid2(curI),i:curI,x:Date.now()-t0});flush(true)});
+ /* every click on something interactive, labelled by what the viewer saw */
+ const slideOf=el=>{const p=el.closest('section.page');return p?p.id:(el.closest('#menu')?'menu':null)};
+ const labelOf=el=>{const t=el.dataset.track||(el.classList.contains('cchip')&&el.querySelector('span:not(.cctip)')?el.querySelector('span:not(.cctip)').textContent:'')||el.getAttribute('aria-label')||el.title||(el.innerText||el.textContent||'').replace(/\s+/g,' ').trim()||el.id||el.tagName.toLowerCase();return t.slice(0,90)};
+ const NAMED={plCopy:'planner_copy',plDl:'planner_download',plFull:'planner_full',plCopy2:'planner_copy',plDl2:'planner_download',plAdvBtn:'planner_advanced',plReset:'planner_reset',usnd:'video_sound',ogRegOpen:'register_open'};
+ document.addEventListener('click',e=>{const el=e.target.closest('button,a,[role=link],[role=tab],[role=option],.chip,.tile,label.placb,.plsc,summary');if(!el||el.closest('#ogReg'))return;const s=slideOf(el);
+  track('click',{s,l:el.classList.contains('plsc')?'Scenario: '+(el.dataset.sc||''):labelOf(el),v:el.id||el.dataset.k||el.dataset.go||el.dataset.sc||undefined});
+  const nm=NAMED[el.id];if(nm){let d;const plLast=G.planner();if(nm.startsWith('planner_')&&plLast&&plLast.valid){const b=plLast.brief;d={category:b.category,objective:b.objective,planType:b.planType,basis:b.budgetBasis,budget:b.budget>=1e6?'1M+':b.budget>=250000?'250K-1M':b.budget>=50000?'50K-250K':'<50K',scenario:plLast.selected.id,status:plLast.selected.feasibility.status}}track(nm,{s,d})}
+  if(el.classList.contains('plsc'))track('planner_scenario',{s,l:el.dataset.sc})},true);
+ /* planner inputs, debounced per field */
+ const pt={};document.getElementById('planner')&&document.getElementById('planner').addEventListener('input',e=>{const el=e.target;if(!el.matches('input,select'))return;const f=el.id||el.name||'field';clearTimeout(pt[f]);pt[f]=setTimeout(()=>track('planner_change',{s:'planner',l:f,v:el.type==='checkbox'?el.checked:el.type==='text'?(el.value?'(text)':''):el.value}),1200)},true);
+ document.addEventListener('change',e=>{const el=e.target;if(el.id==='files'&&el.files)track('file_check',{s:slideOf(el),x:el.files.length,v:[...el.files].map(f=>(f.type||'').split('/')[1]).join(',')});else if(el.closest('#planner')&&el.matches('[data-act],#plaProx'))track('planner_change',{s:'planner',l:el.dataset.act||el.id,v:el.checked})},true);
+ /* hovering for detail: cost chips and tooltips */
+ let hv=null;document.addEventListener('mouseover',e=>{const c=e.target.closest('.cchip,[title]');if(!c||c===hv)return;hv=c;const at=Date.now();c.addEventListener('mouseleave',function f(){c.removeEventListener('mouseleave',f);hv=null;if(Date.now()-at>600)track('hover',{s:slideOf(c),l:labelOf(c),x:Date.now()-at})})});
+ /* turning the 3D devices */
+ const dr={};document.addEventListener('pointerdown',e=>{const c=e.target.closest('canvas');if(!c)return;const s=slideOf(c);if(dr[s]&&Date.now()-dr[s]<4000)return;dr[s]=Date.now();track('device_drag',{s})},true);
+ /* video */
+ const uv=document.getElementById('uvid');if(uv){uv.addEventListener('play',()=>track('video_play',{s:'ultra',x:Math.round(uv.currentTime)}));uv.addEventListener('pause',()=>{if(!document.hidden)track('video_pause',{s:'ultra',x:Math.round(uv.currentTime)})})}
+ /* full screen, menu, copy of the URL, errors */
+ document.addEventListener('fullscreenchange',()=>track('fullscreen',{v:!!document.fullscreenElement}));
+ const mn=document.getElementById('menu');if(mn)new MutationObserver(()=>{if(!mn.hidden)track('menu_open',{s:sid2(curI)})}).observe(mn,{attributes:true,attributeFilter:['hidden']});
+ addEventListener('error',e=>track('js_error',{s:sid2(curI),l:(e.message||'error').slice(0,150),v:((e.filename||'').split('/').pop()+':'+(e.lineno||0))}));
+ addEventListener('unhandledrejection',e=>track('js_error',{s:sid2(curI),l:('promise: '+((e.reason&&e.reason.message)||e.reason||'')).slice(0,150)}));
+ if(!SS('og_started_'+sid)){SS('og_started_'+sid,'1');track('session_start',{v:matchMedia('(display-mode: fullscreen)').matches?'fullscreen':'browser',d:{returning:!!LS('og_seen'),registered:LS('og_reg')==='done'}})}else track('page_load',{s:idFromURL()||'cover'});LS('og_seen','1');
+ setTimeout(()=>{try{onSlide(cur())}catch(e){}},1500);
+ /* notice + optional sign-up */
+ const N=document.getElementById('ogNotice'),R=document.getElementById('ogReg'),F=document.getElementById('ogForm'),M=document.getElementById('ogMsg');N.hidden=false;
+ if(C.draw&&C.draw.enabled){const d=document.getElementById('ogDraw');d.hidden=false;d.innerHTML='Each month, one registered planner wins a '+C.draw.prize+'. No purchase necessary. <a href="'+C.draw.rulesUrl+'" target="_blank" rel="noopener">Contest rules</a>';document.getElementById('ogDrawC').hidden=false}
+ const reg=LS('og_reg');if(reg==='done')document.getElementById('ogRegOpen').textContent='Registered';
+ const openReg=src=>{if(!R.hidden)return;R.hidden=false;track('register_view',{s:sid2(curI),v:src});setTimeout(()=>F.name.focus(),50)};
+ const closeReg=why=>{R.hidden=true;track('register_dismiss',{s:sid2(curI),v:why});if(LS('og_reg')!=='done')LS('og_reg','later:'+Date.now())};
+ document.getElementById('ogRegOpen').onclick=()=>{if(LS('og_reg')==='done')return;openReg('notice')};
+ document.getElementById('ogRegX').onclick=()=>closeReg('close');document.getElementById('ogLater').onclick=()=>closeReg('later');
+ R.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeReg('escape')});
+ /* offer once the visitor is engaged: after three slides or 40 seconds; not again for 3 days after "Not now" */
+ const later=/^later:(\d+)/.exec(reg||''),canAuto=!reg||(later&&Date.now()-+later[1]>3*864e5);let shown=false;
+ const maybe=()=>{if(shown||!canAuto||LS('og_reg')==='done')return;if(maxIdx>=3||Date.now()-t0>40e3){shown=true;openReg('auto')}};setInterval(maybe,3000);
+ F.addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(F),b=Object.fromEntries(fd);b.consent=!!fd.get('consent');b.draw=!!fd.get('draw');Object.assign(b,{vid,sid,ref});
+  if(!b.name||!b.company||!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(b.email||'')){M.textContent='Please add your name, a valid work email and your company.';return}
+  M.textContent='Saving…';try{const r=await fetch(C.register,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json().catch(()=>({}));
+   if(!r.ok||!j.ok){M.textContent=j.error||'Could not save. Please try again.';return}
+   LS('og_reg','done');track('lead_registered',{s:sid2(curI),d:{consent:b.consent,draw:b.draw,client:!!b.client}});flush();
+   R.querySelector('form').innerHTML='<p class="ogok">Thanks, '+esc(b.name.split(' ')[0])+'. The Oongalee team will follow up'+(b.consent?'':' only if you ask them to')+'.</p>';document.getElementById('ogRegOpen').textContent='Registered';setTimeout(()=>{R.hidden=true},3500)}catch(err){M.textContent='Could not save. Please try again.'}});
+})();
+</script>
+
 </body>
 </html>

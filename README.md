@@ -53,3 +53,14 @@ Each slide has its own path on the hosted site; the offline copy and other hosts
 
 ## Deploy
 Vercel: framework preset "Other", no build command, output directory = repository root.
+
+## Usage analytics
+- `/admin`: password-protected dashboard (password in the `ADMIN_PASSWORD` environment variable on Vercel).
+- `api/`: Vercel functions. `collect` receives batched usage events, `register` stores optional sign-ups, `admin/*` serves the dashboard (signed, HttpOnly session cookie).
+- Storage: Postgres via `DATABASE_URL` (Neon through the Vercel integration). Tables (`og_*`) are created automatically on first use.
+- The tracker runs only on the hosted site (path URLs), never in the offline copy or the Claude viewer. No IP addresses are stored; location comes from Vercel's approximate geo headers.
+- Visits by our own team: signing in to `/admin` marks that browser as internal; internal sessions are excluded from the dashboard unless "Include our team" is ticked.
+- Tracked links: add `?r=name` to any slide URL (the dashboard has a link builder).
+- Monthly draw: `window.OG_CONFIG.draw` in `index.html`. Keep `enabled: false` until official contest rules are published.
+- Tests: `node tests/planner-engine.test.js`; `DATABASE_URL=postgres://... node tests/api.test.mjs`.
+- Privacy notice: `/privacy` (`privacy.html`).

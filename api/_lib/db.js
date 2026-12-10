@@ -1,0 +1,41 @@
+/* Postgres access. Uses DATABASE_URL (Neon via the Vercel integration) or POSTGRES_URL. */
+import pg from 'pg';
+let pool = null, ready = null;
+export const dbUrl = () => process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
+export function getPool() {
+  if (!dbUrl()) return null;
+  if (!pool) {
+    const local = /@(localhost|127\.0\.0\.1)[:/]/.test(dbUrl()) || /host=\/|localhost/.test(dbUrl()) && !/neon|sslmode/.test(dbUrl());
+    pool = new pg.Pool({ connectionString: dbUrl(), max: 3, idleTimeoutMillis: 10000, ssl: local ? false : { rejectUnauthorized: false } });
+  }
+  return pool;
+}
+const SCHEMA = `
+create table if not exists og_visitors (
+  vid text primary key, first_seen timestamptz not null default now(), last_seen timestamptz not null default now(),
+  ref text, internal boolean not null default false);
+create table if not exists og_sessions (
+  sid text primary key, vid text not null, started_at timestamptz not null default now(), last_at timestamptz not null default now(),
+  ref text, utm_source text, utm_medium text, utm_campaign text, utm_content text, referrer_host text, landing_slide text,
+  device text, os text, browser text, viewport text, lang text, tz text, country text, region text, city text,
+  duration_ms integer not null default 0, max_index integer not null default 0, internal boolean not null default false);
+create index if not exists og_sessions_vid on og_sessions(vid);
+create index if not exists og_sessions_started on og_sessions(started_at);
+create table if not exists og_events (
+  id bigserial primary key, sid text not null, vid text not null, ts timestamptz not null default now(),
+  name text not null, slide text, idx integer, label text, value text, num double precision, data jsonb);
+create index if not exists og_events_ts on og_events(ts);
+create index if not exists og_events_sid on og_events(sid);
+create index if not exists og_events_name on og_events(name);
+create table if not exists og_leads (
+  id bigserial primary key, vid text unique, sid text, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  name text, email text, company text, client text, consent_contact boolean not null default false, draw_entry boolean not null default false, ref text);
+create index if not exists og_leads_email on og_leads(lower(email));
+`;
+export async function db() {
+  const p = getPool();
+  if (!p) return null;
+  if (!ready) ready = p.query(SCHEMA).catch(e => { ready = null; throw e; });
+  await ready;
+  return p;
+}
