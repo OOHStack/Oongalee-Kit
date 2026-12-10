@@ -44,5 +44,8 @@
     "api/render.mjs": {
       "includeFiles": "deck.html"
     }
-  }
+  },
+  "regions": [
+    "iad1"
+  ]
 }
