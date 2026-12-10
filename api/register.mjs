@@ -3,6 +3,7 @@ import { db } from './_lib/db.mjs';
 import { send, readJson, sameOrigin, str } from './_lib/http.mjs';
 import { alertSettings, postAlert, who, siteUrl } from './_lib/alerts.mjs';
 import { hashEmail, logPrivacy } from './_lib/erase.mjs';
+import { linkPerson } from './_lib/person.mjs';
 export const NOTICE = 'privacy-notice-2026-12';
 const ID = /^[a-z0-9-]{8,40}$/i, EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
 export default async function handler(req, res) {
@@ -25,6 +26,8 @@ export default async function handler(req, res) {
         consent_text = excluded.consent_text, consent_at = case when excluded.consent_contact then coalesce(og_leads.consent_at, now()) end, notice = excluded.notice
       returning id, (xmax = 0) as inserted`, [b.vid, ID.test(b.sid || '') ? b.sid : null, name, email.toLowerCase(), company, client, consent, !!b.draw, str(b.ref, 80), ctext, NOTICE]);
     const row = r.rows[0];
+    const pid = await linkPerson(pool, { email, name, company });
+    await pool.query('update og_leads set person_id=$1 where id=$2', [pid, row.id]);
     await logPrivacy(pool, consent ? 'consent_given' : 'registered_no_consent', hashEmail(email), JSON.stringify({ lead: row.id, notice: NOTICE, text: ctext })).catch(() => {});
     if (row.inserted) {
       const a = await alertSettings(pool).catch(() => null);

@@ -4,6 +4,7 @@ import { db } from '../_lib/db.mjs';
 import { send, readJson, isAdmin, sameOrigin, str } from '../_lib/http.mjs';
 import { getSetting, setSetting } from '../_lib/settings.mjs';
 import { validWebhook, maskWebhook, postAlert, siteUrl } from '../_lib/alerts.mjs';
+import { linkPerson } from '../_lib/person.mjs';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i, TOKEN = /^[a-z0-9_-]{3,60}$/;
 const ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
 function token(name) {
@@ -38,11 +39,12 @@ export default async function handler(req, res) {
       const name = str(x.name, 80), email = str(x.email, 160), company = str(x.company, 120);
       if (!name) { skipped.push({ line: i + 1, reason: 'no name' }); continue; }
       if (email && !EMAIL.test(email)) { skipped.push({ line: i + 1, reason: 'email looks wrong' }); continue; }
-      if (email && (await pool.query('select 1 from og_recipients where lower(email)=lower($1) and coalesce(version,\'\')=$2', [email, version || ''])).rowCount) { skipped.push({ line: i + 1, reason: 'already has a link for this version' }); continue; }
+      if (email && (await pool.query('select 1 from og_recipients r join og_person_emails e on e.person_id = r.person_id where e.email=lower($1) and coalesce(r.version,\'\')=$2', [email, version || ''])).rowCount) { skipped.push({ line: i + 1, reason: 'already has a link for this version' }); continue; }
       let t, tries = 0;
       do { t = token(name); tries++; } while (tries < 5 && (await pool.query('select 1 from og_recipients where token=$1', [t])).rowCount);
-      await pool.query('insert into og_recipients (token, name, email, company, version) values ($1,$2,$3,$4,$5)', [t, name, email ? email.toLowerCase() : null, company, version]);
-      made.push({ token: t, name, email, company, version });
+      const pid = b.personId ? +b.personId : await linkPerson(pool, { email, name, company });
+      await pool.query('insert into og_recipients (token, name, email, company, version, person_id) values ($1,$2,$3,$4,$5,$6)', [t, name, email ? email.toLowerCase() : null, company, version, pid]);
+      made.push({ token: t, name, email, company, version, person_id: pid });
     }
     return send(res, 200, { ok: true, made, skipped });
   }
@@ -50,7 +52,8 @@ export default async function handler(req, res) {
     if (!TOKEN.test(b.token || '')) return send(res, 400, { ok: false });
     const email = str(b.email, 160);
     if (email && !EMAIL.test(email)) return send(res, 400, { ok: false, error: 'That email looks wrong.' });
-    await pool.query('update og_recipients set name=$2, email=$3, company=$4, version=$5, notes=$6, updated_at=now() where token=$1', [b.token, str(b.name, 80), email ? email.toLowerCase() : null, str(b.company, 120), version, str(b.notes, 500)]);
+    const pid = email ? await linkPerson(pool, { email, name: str(b.name, 80), company: str(b.company, 120) }) : null;
+    await pool.query('update og_recipients set name=$2, email=$3, company=$4, version=$5, notes=$6, person_id=coalesce($7, person_id), updated_at=now() where token=$1', [b.token, str(b.name, 80), email ? email.toLowerCase() : null, str(b.company, 120), version, str(b.notes, 500), pid]);
     return send(res, 200, { ok: true });
   }
   if (b.op === 'alerts') {

@@ -5,22 +5,23 @@ export async function giveawaySettings(pool) { return Object.assign({}, DEFAULTS
 export const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const monthTO = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit' }).format(d).slice(0, 7);
 export const monthLabel = m => new Date(m + '-15T12:00:00Z').toLocaleDateString('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-/* one entry per email: registered, opted in on any device, and active for at least minMinutes in that month across all their devices (Toronto time) */
+/* one entry per person: registered, opted in on any device, and active for at least minMinutes in that month across all their devices (Toronto time) */
 export async function eligible(pool, month, g) {
   const minMs = Math.max(0, +g.minMinutes || 0) * 60000, ex = Math.max(0, +g.excludeWinnersMonths || 0);
   return (await pool.query(`
     with b as (select (($1 || '-01')::timestamp at time zone 'America/Toronto') s, ((($1 || '-01')::timestamp + interval '1 month') at time zone 'America/Toronto') e),
     act as (
-      select lower(l.email) em, min(l.id) id, sum(x.duration_ms) ms, count(*) sessions
+      select coalesce(l.person_id, -l.id) pk, min(l.id) id, sum(x.duration_ms) ms, count(*) sessions
       from og_leads l join og_sessions x on x.vid = l.vid, b
-      where l.email is not null and lower(l.email) in (select lower(email) from og_leads where draw_entry and email is not null) and not x.internal and x.started_at >= b.s and x.started_at < b.e and l.created_at < b.e
-      group by lower(l.email) having sum(x.duration_ms) >= $2),
+      where coalesce(l.person_id, -l.id) in (select coalesce(person_id, -id) from og_leads where draw_entry)
+        and not x.internal and x.started_at >= b.s and x.started_at < b.e and l.created_at < b.e
+      group by 1 having sum(x.duration_ms) >= $2),
     won as (
-      select distinct lower(l.email) em from og_draws d join og_leads l on l.id = d.lead_id
+      select distinct coalesce(l.person_id, -l.id) pk from og_draws d join og_leads l on l.id = d.lead_id
       where d.status <> 'void' and not d.practice and d.month < $1 and $3 > 0
         and to_date(d.month || '-01', 'YYYY-MM-DD') >= to_date($1 || '-01', 'YYYY-MM-DD') - ($3 || ' months')::interval)
-    select a.id, l.name, l.company, a.ms, a.sessions::int from act a join og_leads l on l.id = a.id
-    where a.em not in (select em from won) order by a.id`, [month, minMs, ex])).rows;
+    select a.id, coalesce(p.name, l.name) name, coalesce(p.company, l.company) company, a.ms, a.sessions::int from act a join og_leads l on l.id = a.id left join og_people p on p.id = l.person_id
+    where a.pk not in (select pk from won) order by a.id`, [month, minMs, ex])).rows;
 }
 export const shortName = (n, full) => { const p = String(n || '').trim().split(/\s+/); return full || p.length < 2 ? p.join(' ') : p[0] + ' ' + p[p.length - 1][0].toUpperCase() + '.'; };
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

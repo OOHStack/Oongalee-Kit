@@ -92,8 +92,8 @@ async function returnAlert(pool, req, sid, vid, sess) {
   const a = await alertSettings(pool);
   if (!a || a.onLeadReturn === false) return;
   const P = await personScope(pool, { vid });
-  if (!P.emails.length) return;
-  const rows = (await pool.query('select name, company, created_at from og_leads where lower(email) = any($1) order by created_at', [P.emails])).rows;
+  if (!P.leadIds.length) return;
+  const rows = (await pool.query(`select coalesce(p.name, l.name) name, coalesce(p.company, l.company) company, l.created_at from og_leads l left join og_people p on p.id = l.person_id where l.id = any($1) order by l.created_at`, [P.leadIds])).rows;
   if (!rows.length || new Date(rows[0].created_at) >= new Date(sess.started_at)) return;
   const claim = await pool.query('update og_sessions set alerted=true where sid=$1 and not alerted returning sid', [sid]);
   if (!claim.rowCount) return;

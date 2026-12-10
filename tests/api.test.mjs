@@ -7,6 +7,7 @@ const collect = (await import('../api/collect.mjs')).default, register = (await 
 const login = (await import('../api/admin/login.mjs')).default, stats = (await import('../api/admin/stats.mjs')).default;
 const timeline = (await import('../api/admin/timeline.mjs')).default, exp = (await import('../api/admin/export.mjs')).default;
 const { getPool } = await import('../api/_lib/db.mjs');
+const people = (await import('../api/admin/people.mjs')).default;
 const giveaway = (await import('../api/admin/giveaway.mjs')).default, ask = (await import('../api/ask.mjs')).default, questions = (await import('../api/admin/questions.mjs')).default;
 const recipients = (await import('../api/admin/recipients.mjs')).default, privacy = (await import('../api/admin/privacy.mjs')).default;
 const inventory = (await import('../api/admin/inventory.mjs')).default, ratecard = (await import('../api/admin/ratecard.mjs')).default, versions = (await import('../api/admin/versions.mjs')).default, render = (await import('../api/render.mjs')).default;
@@ -19,7 +20,7 @@ const call = async (h, { method = 'POST', url = '/', body, headers = {} } = {}) 
   await h(req, res); let j = null; try { j = JSON.parse(out.body) } catch {} return { ...out, json: j };
 };
 let n = 0; const t = async (name, f) => { try { await f(); n++; console.log('ok  ', name) } catch (e) { console.log('FAIL', name, e.message); process.exitCode = 1 } };
-const pool = getPool(); await pool.query('drop table if exists og_events, og_sessions, og_visitors, og_leads, og_settings, og_venues, og_versions, og_recipients, og_privacy_log, og_draws, og_questions');
+const pool = getPool(); await pool.query('drop table if exists og_events, og_sessions, og_visitors, og_leads, og_settings, og_venues, og_versions, og_recipients, og_privacy_log, og_draws, og_questions, og_people, og_person_emails, og_notes');
 const vid = 'v-' + Math.random().toString(36).slice(2, 12), sid = 's-' + Math.random().toString(36).slice(2, 12), now = Date.now();
 await t('collect rejects GET and bad ids', async () => { assert.equal((await call(collect, { method: 'GET' })).status, 405); assert.equal((await call(collect, { body: { vid: 'x', sid: 'y' } })).status, 400) });
 await t('collect rejects cross-origin', async () => { assert.equal((await call(collect, { body: { vid, sid }, headers: { origin: 'https://evil.example' } })).status, 403) });
@@ -181,13 +182,13 @@ await t('giveaway settings need sponsor and contact to turn on', async () => {
 await t('eligibility: opted in, active enough, one per email', async () => {
   await entrant(1, 5); await entrant(2, 2); await entrant(3, 10, false); await entrant(4, 4); await entrant(5, 4, true, 'p4@agency.ca');
   const r = await call(giveaway, { method: 'GET', url: '/api/admin/giveaway?month=' + prev, headers: { cookie } });
-  assert.deepEqual(r.json.eligible.map(e => e.name).sort(), ['Person1 Tester', 'Person4 Tester']); assert.equal(r.json.eligible[0].display, 'Person1 T.');
+  assert.deepEqual(r.json.eligible.map(e => e.name).sort(), ['Person1 Tester', 'Person5 Tester'], 'one entry per person; the newest sign-up name wins'); assert.equal(r.json.eligible[0].display, 'Person1 T.');
 });
 let firstWinner;
 await t('draw: only ended months, once per month, recorded', async () => {
   assert.equal((await call(giveaway, { body: { op: 'draw', month: cur }, headers: { cookie } })).status, 400);
   const r = await call(giveaway, { body: { op: 'draw', month: prev }, headers: { cookie } }); assert.equal(r.status, 200); assert.equal(r.json.entries, 2);
-  firstWinner = r.json.draw; assert(['Person1 T.', 'Person4 T.'].includes(firstWinner.display)); assert.equal(r.json.draw.entrant_ids, undefined);
+  firstWinner = r.json.draw; assert(['Person1 T.', 'Person5 T.'].includes(firstWinner.display), firstWinner.display); assert.equal(r.json.draw.entrant_ids, undefined);
   assert.equal((await call(giveaway, { body: { op: 'draw', month: prev }, headers: { cookie } })).status, 409);
 });
 await t('void needs a reason, redraw excludes the voided winner', async () => {
@@ -241,10 +242,10 @@ await t('return visits: alert after sign-up, merged across devices by email', as
   const j = (await call(stats, { method: 'GET', url: '/api/admin/stats', headers: { cookie } })).json;
   const rows = j.leads.filter(l => l.email === 'jordan@brand.ca'); assert.equal(rows.length, 1);
   assert.equal(rows[0].devices, 2); assert.equal(rows[0].sessions, 4); assert.equal(rows[0].return_visits, 3); assert.equal(rows[0].consent_contact, true); assert.equal(rows[0].draw_entry, true);
-  const tl = (await call(timeline, { method: 'GET', url: '/api/admin/timeline?lead=' + rows[0].id, headers: { cookie } })).json;
+  const tl = (await call(timeline, { method: 'GET', url: '/api/admin/timeline?lead=' + rows[0].lead_id, headers: { cookie } })).json;
   assert.equal(tl.sessions.length, 4); assert.equal(tl.devices, 2); assert.equal(tl.lead.devices, 2); assert.equal(tl.lead.consent_contact, true);
   /* withdrawing consent covers every device */
-  await call(privacy, { body: { op: 'withdraw', leadId: rows[0].id }, headers: { cookie } });
+  await call(privacy, { body: { op: 'withdraw', leadId: rows[0].lead_id }, headers: { cookie } });
   assert.equal((await pool.query("select count(*)::int n from og_leads where lower(email)='jordan@brand.ca' and consent_contact")).rows[0].n, 0);
   /* turning the alert off stops it */
   await call(recipients, { body: { op: 'alerts', onOpen: true, onLeadReturn: false }, headers: { cookie } });
@@ -270,6 +271,67 @@ await t('questions: validation, known-person email, alert, inbox, rate limit, er
   assert.equal((await call(ask, { body: { vid: 'v-asker0001', question: 'One too many', email: 'sam@agency.ca' } })).status, 429);
   const lid = (await pool.query("select id from og_leads where vid='v-asker0002'")).rows[0].id;
   const e = await call(privacy, { body: { op: 'erase', leadId: lid }, headers: { cookie } }); assert.equal(e.json.erased.questions, 1);
+});
+
+await t('people: one record per person across sign-ups, links and questions', async () => {
+  const pe = async e => (await pool.query('select person_id from og_person_emails where email=$1', [e])).rows[0];
+  await call(register, { body: { vid: 'v-crm000001', name: 'Alex Moreau', email: 'alex@agency.ca', company: 'Agency One' } });
+  await call(register, { body: { vid: 'v-crm000002', name: 'Alex Moreau', email: 'ALEX@agency.ca', company: 'Agency One' } });
+  const pid = +(await pe('alex@agency.ca')).person_id;
+  assert.equal((await pool.query('select count(distinct person_id)::int n from og_leads where lower(email)=$1', ['alex@agency.ca'])).rows[0].n, 1);
+  const rr = await call(recipients, { body: { op: 'create', version: null, rows: [{ name: 'Alex M', email: 'alex@agency.ca' }] }, headers: { cookie } }); assert.equal(rr.json.made[0].person_id, pid);
+  await call(ask, { body: { vid: 'v-crm000001', question: 'What about Quebec?' } });
+  assert.equal((await pool.query("select person_id from og_questions where vid='v-crm000001'")).rows[0].person_id, String(pid));
+  await call(collect, { body: { vid: 'v-crm000001', sid: 's-crm000001', events: [{ n: 'slide_view', s: 'cover', i: 0 }] } });
+  await call(collect, { body: { vid: 'v-crm000002', sid: 's-crm000002', events: [{ n: 'slide_view', s: 'planner', i: 28 }] } });
+  const L = await call(people, { method: 'GET', headers: { cookie } }); const me = L.json.people.find(p => +p.id === pid);
+  assert.equal(me.visits, 2); assert.equal(me.devices, 2); assert.equal(me.signups, 2); assert.equal(me.links, 1); assert.equal(me.questions, 1);
+});
+let manual;
+await t('people: create, edit, stage history, notes', async () => {
+  assert.equal((await call(people, { body: { op: 'create' }, headers: { cookie } })).status, 400);
+  assert.equal((await call(people, { body: { op: 'create', name: 'Dup', email: 'alex@agency.ca' }, headers: { cookie } })).status, 409);
+  let r = await call(people, { body: { op: 'create', name: 'Morgan Bell', email: 'morgan@brand.ca', company: 'Brand Inc', kind: 'direct', tags: 'retail, Q2 ' }, headers: { cookie } }); assert.equal(r.status, 200); manual = r.json.id;
+  r = await call(people, { body: { op: 'update', id: manual, stage: 'meeting', next_step: 'Send proposal', next_date: '2027-01-15', owner: 'Vinesh' }, headers: { cookie } }); assert.equal(r.status, 200);
+  await call(people, { body: { op: 'update', id: manual, title: 'Media Director' }, headers: { cookie } });
+  const d = (await call(people, { method: 'GET', url: '/api/admin/people?id=' + manual, headers: { cookie } })).json;
+  assert.equal(d.person.stage, 'meeting'); assert.equal(d.person.next_date, '2027-01-15', 'date survives an unrelated edit'); assert.deepEqual(d.person.tags, ['retail', 'q2']); assert.equal(d.person.title, 'Media Director');
+  assert(d.notes.some(n => n.kind === 'stage' && /New → Meeting booked/.test(n.body)));
+  r = await call(people, { body: { op: 'note', id: manual, kind: 'call', body: 'Spoke about a Q2 retail test in Ontario.' }, headers: { cookie } }); const nid = r.json.note.id;
+  await call(people, { body: { op: 'editNote', noteId: nid, body: 'Spoke about a Q2 retail test in Ontario and Alberta.' }, headers: { cookie } });
+  assert.equal((await pool.query('select body from og_notes where id=$1', [nid])).rows[0].body, 'Spoke about a Q2 retail test in Ontario and Alberta.');
+  await call(people, { body: { op: 'deleteNote', noteId: nid }, headers: { cookie } }); assert.equal((await pool.query('select count(*)::int n from og_notes where id=$1', [nid])).rows[0].n, 0);
+});
+await t('people: emails and merge', async () => {
+  const alex = +(await pool.query("select person_id from og_person_emails where email='alex@agency.ca'")).rows[0].person_id;
+  let r = await call(people, { body: { op: 'addEmail', id: manual, email: 'alex@agency.ca' }, headers: { cookie } }); assert.equal(r.status, 409); assert.equal(r.json.otherId, alex);
+  r = await call(people, { body: { op: 'addEmail', id: manual, email: 'morgan.bell@gmail.com' }, headers: { cookie } }); assert.equal(r.status, 200);
+  await call(people, { body: { op: 'primaryEmail', id: manual, email: 'morgan.bell@gmail.com' }, headers: { cookie } });
+  assert.equal((await pool.query('select email from og_people where id=$1', [manual])).rows[0].email, 'morgan.bell@gmail.com');
+  r = await call(people, { body: { op: 'merge', id: manual, from: alex }, headers: { cookie } }); assert.equal(r.status, 200);
+  const d = (await call(people, { method: 'GET', url: '/api/admin/people?id=' + manual, headers: { cookie } })).json;
+  assert.equal(d.emails.length, 3); assert.equal(d.signups.length, 2); assert.equal(d.links.length, 1); assert.equal(d.questions.length, 1); assert.equal(d.sessions.length, 2);
+  assert.equal(d.person.name, 'Morgan Bell'); assert.equal(d.person.stage, 'meeting'); assert(d.notes.some(n => /Merged with Alex/.test(n.body)));
+  assert.equal((await pool.query('select count(*)::int n from og_people where id=$1', [alex])).rows[0].n, 0);
+  /* a new sign-up with a merged email lands on the merged person */
+  await call(register, { body: { vid: 'v-crm000003', name: 'Alex Moreau', email: 'alex@agency.ca', company: 'Agency One' } });
+  assert.equal((await pool.query("select person_id from og_leads where vid='v-crm000003'")).rows[0].person_id, String(manual));
+  const csvr = await call(people, { method: 'GET', url: '/api/admin/people?export=csv', headers: { cookie } }); assert(/Morgan Bell/.test(csvr.body) && /Meeting booked/.test(csvr.body));
+});
+await t('people: deleting a person removes everything tied to them', async () => {
+  const r = await call(privacy, { body: { op: 'erase', personId: manual }, headers: { cookie } }); assert.equal(r.status, 200); assert.equal(r.json.erased.people, 1); assert.equal(r.json.erased.leads, 3);
+  for (const t2 of ['og_leads', 'og_recipients', 'og_questions', 'og_notes', 'og_person_emails']) assert.equal((await pool.query(`select count(*)::int n from ${t2} where person_id=$1`, [manual])).rows[0].n, 0, t2);
+  assert.equal((await pool.query("select count(*)::int n from og_sessions where vid in ('v-crm000001','v-crm000002')")).rows[0].n, 0);
+});
+
+await t('people: backfill links records made before people existed', async () => {
+  const { BACKFILL } = await import('../api/_lib/db.mjs');
+  await pool.query("insert into og_leads (vid, name, email, company) values ('v-old-lead01','Old Lead','old@legacy.ca','Legacy Co'), ('v-old-lead02','Old Lead','OLD@legacy.ca','Legacy Co')");
+  await pool.query("insert into og_recipients (token, name, email) values ('ol-abc123','Old Lead','old@legacy.ca'), ('nn-abc123','No Email Person',null)");
+  await pool.query(BACKFILL); await pool.query(BACKFILL);
+  const ids = (await pool.query("select distinct person_id from og_leads where vid like 'v-old-lead%' union select person_id from og_recipients where token='ol-abc123'")).rows; assert.equal(ids.length, 1);
+  assert((await pool.query("select person_id from og_recipients where token='nn-abc123'")).rows[0].person_id);
+  assert.equal((await pool.query("select count(*)::int n from og_people where name='Old Lead'")).rows[0].n, 1, 'running twice creates no duplicates');
 });
 
 globalThis.fetch = realFetch;

@@ -1,5 +1,7 @@
 /* Postgres access. Uses DATABASE_URL (Neon via the Vercel integration) or POSTGRES_URL. */
 import pg from 'pg';
+/* dates (like a next-step date) come back as plain YYYY-MM-DD, not shifted by time zone */
+pg.types.setTypeParser(1082, v => v);
 let pool = null, ready = null;
 export const dbUrl = () => process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
 export function getPool() {
@@ -59,12 +61,43 @@ create table if not exists og_questions (
   id bigserial primary key, created_at timestamptz not null default now(), vid text, sid text, slide text, version text, ref text,
   name text, email text, company text, question text not null, status text not null default 'open', notes text, answered_at timestamptz, internal boolean not null default false);
 create index if not exists og_questions_created on og_questions(created_at);
+create table if not exists og_people (
+  id bigserial primary key, name text, email text, company text, title text, phone text, kind text, stage text not null default 'new',
+  tags text[] not null default '{}', next_step text, next_date date, owner text,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table if not exists og_person_emails (email text primary key, person_id bigint not null);
+create index if not exists og_person_emails_p on og_person_emails(person_id);
+create table if not exists og_notes (id bigserial primary key, person_id bigint not null, ts timestamptz not null default now(), kind text not null default 'note', body text not null);
+create index if not exists og_notes_p on og_notes(person_id);
+alter table og_leads add column if not exists person_id bigint;
+alter table og_recipients add column if not exists person_id bigint;
+alter table og_questions add column if not exists person_id bigint;
+alter table og_people add column if not exists edited boolean not null default false;
+create index if not exists og_leads_person on og_leads(person_id);
+create index if not exists og_recipients_person on og_recipients(person_id);
 insert into og_versions (slug, agency, agency_short) select 'talon', 'Talon Canada', 'Talon' where not exists (select 1 from og_versions);
+`;
+export const BACKFILL = `
+with src as (
+  select lower(email) em, name, company, created_at from og_leads where email is not null and person_id is null
+  union all select lower(email), name, company, created_at from og_recipients where email is not null and person_id is null
+  union all select lower(email), name, company, created_at from og_questions where email is not null and person_id is null),
+first as (select distinct on (em) em, name, company, created_at from src where em not in (select email from og_person_emails) order by em, created_at),
+ins as (insert into og_people (name, email, company, created_at) select name, em, company, created_at from first returning id, email)
+insert into og_person_emails (email, person_id) select email, id from ins on conflict do nothing;
+update og_leads l set person_id = e.person_id from og_person_emails e where l.person_id is null and lower(l.email) = e.email;
+update og_recipients r set person_id = e.person_id from og_person_emails e where r.person_id is null and lower(r.email) = e.email;
+update og_questions q set person_id = e.person_id from og_person_emails e where q.person_id is null and lower(q.email) = e.email;
+do $$ declare r record; pid bigint; begin
+  for r in select token, name, company, created_at from og_recipients where person_id is null and email is null loop
+    insert into og_people (name, company, created_at) values (r.name, r.company, r.created_at) returning id into pid;
+    update og_recipients set person_id = pid where token = r.token;
+  end loop; end $$;
 `;
 export async function db() {
   const p = getPool();
   if (!p) return null;
-  if (!ready) ready = p.query(SCHEMA).catch(e => { ready = null; throw e; });
+  if (!ready) ready = p.query(SCHEMA).then(() => p.query(BACKFILL)).catch(e => { ready = null; throw e; });
   await ready;
   return p;
 }
