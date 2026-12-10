@@ -13,7 +13,6 @@ function swaps(v) {
   const common = [['<input name="agency" value="Talon Canada"', '<input name="agency" value=""']];
   if (!v) return [
     ['<p class="kick">Prepared for Talon Canada</p>', '<p class="kick">Prepared for agencies and brands</p>'],
-    ['Oongalee × Talon Canada · Planning and buying guide', 'Oongalee · Planning and buying guide for agencies and brands'],
     ['Oongalee × Talon Canada', 'Oongalee planning and buying guide'],
     ['Part four · Built for Talon', 'Part four · Built for your brands'], ['Built for Talon', 'Built for your brands'],
     ['Talon account planning', 'Brief ideas'], ["Advertisers from Talon's published credits. Concepts for discussion.", 'Concepts for discussion.'],
