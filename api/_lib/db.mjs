@@ -55,6 +55,10 @@ create table if not exists og_draws (
   entries integer not null default 0, entrant_ids jsonb, drawn_at timestamptz not null default now(),
   status text not null default 'drawn', notes text, void_reason text, practice boolean not null default false);
 create index if not exists og_draws_month on og_draws(month);
+create table if not exists og_questions (
+  id bigserial primary key, created_at timestamptz not null default now(), vid text, sid text, slide text, version text, ref text,
+  name text, email text, company text, question text not null, status text not null default 'open', notes text, answered_at timestamptz, internal boolean not null default false);
+create index if not exists og_questions_created on og_questions(created_at);
 insert into og_versions (slug, agency, agency_short) select 'talon', 'Talon Canada', 'Talon' where not exists (select 1 from og_versions);
 `;
 export async function db() {

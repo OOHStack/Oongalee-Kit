@@ -7,7 +7,7 @@ const collect = (await import('../api/collect.mjs')).default, register = (await 
 const login = (await import('../api/admin/login.mjs')).default, stats = (await import('../api/admin/stats.mjs')).default;
 const timeline = (await import('../api/admin/timeline.mjs')).default, exp = (await import('../api/admin/export.mjs')).default;
 const { getPool } = await import('../api/_lib/db.mjs');
-const giveaway = (await import('../api/admin/giveaway.mjs')).default;
+const giveaway = (await import('../api/admin/giveaway.mjs')).default, ask = (await import('../api/ask.mjs')).default, questions = (await import('../api/admin/questions.mjs')).default;
 const recipients = (await import('../api/admin/recipients.mjs')).default, privacy = (await import('../api/admin/privacy.mjs')).default;
 const inventory = (await import('../api/admin/inventory.mjs')).default, ratecard = (await import('../api/admin/ratecard.mjs')).default, versions = (await import('../api/admin/versions.mjs')).default, render = (await import('../api/render.mjs')).default;
 process.chdir(new URL('..', import.meta.url).pathname);
@@ -19,7 +19,7 @@ const call = async (h, { method = 'POST', url = '/', body, headers = {} } = {}) 
   await h(req, res); let j = null; try { j = JSON.parse(out.body) } catch {} return { ...out, json: j };
 };
 let n = 0; const t = async (name, f) => { try { await f(); n++; console.log('ok  ', name) } catch (e) { console.log('FAIL', name, e.message); process.exitCode = 1 } };
-const pool = getPool(); await pool.query('drop table if exists og_events, og_sessions, og_visitors, og_leads, og_settings, og_venues, og_versions, og_recipients, og_privacy_log, og_draws');
+const pool = getPool(); await pool.query('drop table if exists og_events, og_sessions, og_visitors, og_leads, og_settings, og_venues, og_versions, og_recipients, og_privacy_log, og_draws, og_questions');
 const vid = 'v-' + Math.random().toString(36).slice(2, 12), sid = 's-' + Math.random().toString(36).slice(2, 12), now = Date.now();
 await t('collect rejects GET and bad ids', async () => { assert.equal((await call(collect, { method: 'GET' })).status, 405); assert.equal((await call(collect, { body: { vid: 'x', sid: 'y' } })).status, 400) });
 await t('collect rejects cross-origin', async () => { assert.equal((await call(collect, { body: { vid, sid }, headers: { origin: 'https://evil.example' } })).status, 403) });
@@ -249,6 +249,27 @@ await t('return visits: alert after sign-up, merged across devices by email', as
   /* turning the alert off stops it */
   await call(recipients, { body: { op: 'alerts', onOpen: true, onLeadReturn: false }, headers: { cookie } });
   await call(collect, { body: { vid: B, sid: 's-pho000003', events: [{ n: 'slide_view', s: 'cover', i: 0 }] } }); assert.equal(sent.length, 2);
+});
+
+await t('questions: validation, known-person email, alert, inbox, rate limit, erase', async () => {
+  await call(recipients, { body: { op: 'alerts', webhook: 'https://hooks.slack.com/services/T/B/x', onOpen: true, onQuestion: true }, headers: { cookie } });
+  sent.length = 0;
+  assert.equal((await call(ask, { body: { vid: 'v-asker0001', question: 'hi' } })).status, 400);
+  assert.equal((await call(ask, { body: { vid: 'v-asker0001', question: 'Can we run in Ottawa only?' } })).status, 400, 'anonymous needs an email');
+  let r = await call(ask, { body: { vid: 'v-asker0001', question: 'Can we run in Ottawa only?', email: 'Sam@Agency.ca', name: 'Sam Roy', slide: 'network', slideName: 'Network map', version: 'talon' } });
+  assert.equal(r.status, 200); assert.equal(r.json.known, false);
+  assert.equal(sent.length, 1); assert(/Sam Roy asked a question in the Oongalee deck on the Network map slide: “Can we run in Ottawa only\?” Reply to sam@agency\.ca/.test(sent[0].body.text), sent[0].body.text);
+  await call(register, { body: { vid: 'v-asker0002', name: 'Kim Park', email: 'kim@brand.ca', company: 'Brand Co' } });
+  r = await call(ask, { body: { vid: 'v-asker0002', question: 'What is the lead time for interactive?' } }); assert.equal(r.status, 200); assert.equal(r.json.known, true);
+  const g = await call(questions, { method: 'GET', headers: { cookie } }); assert.equal(g.json.open, 2);
+  const kq = g.json.questions.find(q => q.vid === 'v-asker0002'); assert.equal(kq.email, 'kim@brand.ca'); assert.equal(kq.company, 'Brand Co');
+  assert.equal((await call(questions, { body: { id: kq.id, status: 'answered' }, headers: { cookie } })).status, 200);
+  assert((await pool.query('select answered_at from og_questions where id=$1', [kq.id])).rows[0].answered_at);
+  assert.equal((await call(questions, { method: 'GET' })).status, 401);
+  for (let i = 0; i < 4; i++) await call(ask, { body: { vid: 'v-asker0001', question: 'Another question ' + i, email: 'sam@agency.ca' } });
+  assert.equal((await call(ask, { body: { vid: 'v-asker0001', question: 'One too many', email: 'sam@agency.ca' } })).status, 429);
+  const lid = (await pool.query("select id from og_leads where vid='v-asker0002'")).rows[0].id;
+  const e = await call(privacy, { body: { op: 'erase', leadId: lid }, headers: { cookie } }); assert.equal(e.json.erased.questions, 1);
 });
 
 globalThis.fetch = realFetch;

@@ -25,7 +25,7 @@ export default async function handler(req, res) {
         from og_events e join og_sessions s on s.sid = e.sid where not s.internal and s.ref is not null group by s.ref) p on p.ref = r.token
       order by x.last_open desc nulls last, r.created_at desc limit 2000`)).rows;
     const a = await getSetting(pool, 'alerts', null) || {};
-    return send(res, 200, { ok: true, recipients: rows, alerts: { set: !!a.webhook, webhook: a.webhook ? maskWebhook(a.webhook) : null, enabled: a.enabled !== false, onOpen: a.onOpen !== false, onPlanner: a.onPlanner !== false, onSignup: !!a.onSignup, onLeadReturn: a.onLeadReturn !== false } });
+    return send(res, 200, { ok: true, recipients: rows, alerts: { set: !!a.webhook, webhook: a.webhook ? maskWebhook(a.webhook) : null, enabled: a.enabled !== false, onOpen: a.onOpen !== false, onPlanner: a.onPlanner !== false, onSignup: !!a.onSignup, onLeadReturn: a.onLeadReturn !== false, onQuestion: a.onQuestion !== false } });
   }
   if (req.method !== 'POST') return send(res, 405, { ok: false });
   if (!sameOrigin(req)) return send(res, 403, { ok: false });
@@ -58,7 +58,7 @@ export default async function handler(req, res) {
     let webhook = cur.webhook || null;
     if (b.webhook === '') webhook = null;
     else if (b.webhook) { if (!validWebhook(String(b.webhook).trim())) return send(res, 400, { ok: false, error: 'Paste the full https:// webhook address from Slack or your chat app.' }); webhook = String(b.webhook).trim().slice(0, 500); }
-    await setSetting(pool, 'alerts', { webhook, enabled: b.enabled !== false, onOpen: !!b.onOpen, onPlanner: !!b.onPlanner, onSignup: !!b.onSignup, onLeadReturn: !!b.onLeadReturn });
+    await setSetting(pool, 'alerts', { webhook, enabled: b.enabled !== false, onOpen: !!b.onOpen, onPlanner: !!b.onPlanner, onSignup: !!b.onSignup, onLeadReturn: !!b.onLeadReturn, onQuestion: !!b.onQuestion });
     return send(res, 200, { ok: true });
   }
   if (b.op === 'test') {
