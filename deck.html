@@ -117,7 +117,7 @@ p,h1,h2,h3{margin:0}button,input,select{font:inherit;color:inherit}:focus-visibl
 .menu{position:fixed;inset:0;z-index:50;background:radial-gradient(55% 60% at 85% 20%,#3A2355 0%,rgba(18,13,28,0) 70%),#120D1C;color:#F4EFF7;display:flex;flex-direction:column;padding:28px 44px 26px;opacity:0;transition:opacity .3s;overflow-y:auto}
 .menu.open{opacity:1}.menu[hidden]{display:none}
 .mhead{display:flex;align-items:center;gap:18px}.mhead img{height:34px}.mhead p{font-size:13px;color:#B9A9C8;letter-spacing:.04em;flex:1}
-.mclose{width:46px;height:46px;border-radius:50%;border:1px solid rgba(199,166,239,.35);background:transparent;color:#F4EFF7;font-size:26px;line-height:1;cursor:pointer}
+.mclose{margin-left:auto;flex:none;width:46px;height:46px;border-radius:50%;border:1px solid rgba(199,166,239,.35);background:transparent;color:#F4EFF7;font-size:26px;line-height:1;cursor:pointer}
 .mcols{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:22px;align-content:center;padding:28px 0}
 .mcol{transform:translateY(14px);opacity:0;transition:transform .45s cubic-bezier(.2,.7,.2,1),opacity .45s}.menu.open .mcol{transform:none;opacity:1}
 .mcol .no{font-size:52px;font-weight:600;line-height:1;color:transparent;-webkit-text-stroke:1px #C7A6EF;letter-spacing:-.02em}
@@ -344,9 +344,13 @@ p,h1,h2,h3{margin:0}button,input,select{font:inherit;color:inherit}:focus-visibl
 @media (max-width:899px),(orientation:portrait){.plw{grid-template-columns:1fr}.plscs{grid-template-columns:1fr}.plrec{grid-template-columns:1fr}.plg,.plg.c3,.placts2{grid-template-columns:1fr}.plg.c4,.plg.c5{grid-template-columns:1fr 1fr}.plov{position:fixed;padding:1em}}
 
 /* analytics notice and sign-up */
-.ogn{position:fixed;left:14px;bottom:7px;z-index:60;font:12px/1.3 Poppins,system-ui,sans-serif;color:#9C8AAE;display:flex;align-items:center;gap:10px}.ogn[hidden]{display:none}.ogn a{color:#C7A6EF;text-decoration:underline}
-.ogfab{display:inline-flex;align-items:center;gap:7px;font:600 12.5px/1 Poppins,system-ui,sans-serif;color:#fff;background:#70359B;border:1px solid #9B6BC7;border-radius:99px;padding:7px 14px 7px 11px;cursor:pointer;box-shadow:0 4px 16px rgba(112,53,155,.45);transition:background .2s,transform .2s}.ogfab:hover{background:#7F44AD;transform:translateY(-1px)}.ogfab:focus-visible{outline:2px solid #C7A6EF;outline-offset:2px}.ogfab svg{width:16px;height:16px;flex:none}.ogfab[hidden]{display:none}
-.ogfab.gw{background:linear-gradient(135deg,#70359B,#9B4FC9);animation:ogpulse 2.6s ease-out 1.5s 3}@keyframes ogpulse{0%{box-shadow:0 0 0 0 rgba(199,166,239,.7)}70%{box-shadow:0 0 0 12px rgba(199,166,239,0)}100%{box-shadow:0 0 0 0 rgba(199,166,239,0)}}@media (prefers-reduced-motion:reduce){.ogfab.gw{animation:none}}
+.ogn{position:fixed;left:14px;bottom:7px;z-index:60;display:flex;align-items:center;gap:2px;padding:4px;border-radius:30px;background:rgba(18,13,28,.72);backdrop-filter:blur(8px);border:1px solid rgba(199,166,239,.2);font:13px/1 Poppins,system-ui,sans-serif;transition:opacity .25s,visibility .25s}.ogn[hidden]{display:none}
+.ogfab{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 11px;border-radius:18px;border:0;background:transparent;color:#F4EFF7;font:600 13px/1 Poppins,system-ui,sans-serif;cursor:pointer;transition:background .2s}.ogfab:hover,.ogfab[aria-expanded=true]{background:#271A35}.ogfab:focus-visible,.ogpriv:focus-visible{outline:2px solid #C7A6EF;outline-offset:2px}.ogfab[hidden]{display:none}
+.ogfab svg{width:17px;height:17px;flex:none;color:#C7A6EF}.ogfab.gw svg{color:#F6DFA8}
+.ogfab.gw svg{animation:ogwig 4s ease-in-out 2s 2}@keyframes ogwig{0%,86%,100%{transform:none}89%{transform:rotate(-12deg)}93%{transform:rotate(10deg)}97%{transform:rotate(-4deg)}}@media (prefers-reduced-motion:reduce){.ogfab.gw svg{animation:none}}
+.ogsep{width:1px;height:18px;background:rgba(199,166,239,.22)}.ogfab[hidden]+.ogsep{display:none}
+.ogpriv{display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:18px;color:#A996BD;font-size:12.5px;text-decoration:none}.ogpriv:hover{color:#F4EFF7;background:#271A35}
+.ogtip{position:absolute;left:0;bottom:calc(100% + 8px);margin:0;white-space:nowrap;font-size:12px;line-height:1.3;color:#E4D4F7;background:rgba(18,13,28,.92);border:1px solid rgba(199,166,239,.2);border-radius:10px;padding:7px 11px;opacity:0;transform:translateY(4px);transition:opacity .4s,transform .4s;pointer-events:none}.ogtip.on{opacity:1;transform:none}.ogtip[hidden]{display:none}
 .ogr{color-scheme:light;position:fixed;right:18px;bottom:70px;z-index:70;width:min(430px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;background:#fff;color:#271A35;border-radius:16px;padding:20px 22px 16px;box-shadow:0 24px 60px rgba(0,0,0,.38);font:14px/1.4 Poppins,system-ui,sans-serif}
 .ogr[hidden]{display:none}.ogx{position:absolute;top:10px;right:12px;width:30px;height:30px;border-radius:50%;border:0;background:#F4EFF7;font-size:20px;cursor:pointer;color:#271A35}
 .ogk{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#70359B}.ogr h3{font-size:21px;font-weight:700;margin:4px 0 8px}
@@ -358,7 +362,7 @@ p,h1,h2,h3{margin:0}button,input,select{font:inherit;color:inherit}:focus-visibl
 .oghp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}
 .oga{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}.oga button{font:inherit;font-weight:600;border-radius:99px;padding:8px 16px;cursor:pointer;border:1px solid #D6C9DF;background:#fff;color:#271A35}.oga .ogp{background:#70359B;border-color:#70359B;color:#fff}
 #ogMsg{font-size:12.5px;color:#8C1F1F}.ogs{font-size:11.5px;color:#63516F;margin-top:10px}.ogs a{color:#70359B}.ogok{font-size:15px;font-weight:600;padding:10px 0}
-@media (max-width:520px){.ogf2{grid-template-columns:1fr}.ogn{font-size:11px;bottom:10px}.ogn .ogt{display:none}}
+@media (max-width:520px){.ogf2{grid-template-columns:1fr}.ogn{bottom:6px;left:10px}.ogtip{white-space:normal;width:min(300px,calc(100vw - 24px))}}
 .page[hidden]{display:none!important}
 
 /* ---------- chrome around the slide: a top strip (search, menu) and a bottom strip (sign-up, arrows) the slide never runs under ---------- */
@@ -369,13 +373,18 @@ html.isfs .srch,html.isfs .ogn,html.isfs .ogr{display:none!important}
 html.isfs.idle .burger,html.isfs.idle .arrows{opacity:0;pointer-events:none}
 html.isfs .arrows{opacity:.55}html.isfs .arrows:hover{opacity:1}
 @media (max-width:899px),(orientation:portrait){html.og-on .deck{bottom:50px!important}html.og-on body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:50px;background:#0B0810;z-index:20}.burger{top:8px}.srch{top:8px}}
+html.menu-open .srch,html.menu-open .ogn,html.menu-open .ogr,html.menu-open .arrows,html.menu-open .pgbar{opacity:0;visibility:hidden;pointer-events:none}
+.srch,.arrows,.pgbar{transition:opacity .25s,visibility .25s}
+.mfoot{flex-wrap:wrap}.mbtn2{min-height:42px;padding:0 18px;border-radius:24px;border:1px solid rgba(199,166,239,.45);background:transparent;color:#F4EFF7;font:inherit;font-weight:600;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}.mbtn2:hover{background:rgba(199,166,239,.12)}.mbtn2:focus-visible{outline:2px solid #C7A6EF;outline-offset:3px}.mbtn2 svg{width:17px;height:17px;color:#C7A6EF}.mbtn2.gw svg{color:#F6DFA8}.mbtn2[hidden]{display:none}
+.mfoot .mpriv{margin-left:auto;font-size:12.5px;color:#8E7BA3}.mfoot .mpriv a{color:#C7A6EF}.mfoot .mpriv[hidden]{display:none}
+@media (max-width:760px),(hover:none){.mfoot .mpriv{margin-left:0;flex-basis:100%}.mfoot p:not(.mpriv){display:none}}
 /* the sign-up panel grows out of the button */
 .ogr{left:14px;right:auto;bottom:56px;transform-origin:34px calc(100% + 18px);max-height:calc(100vh - 130px)}
 .ogr:not([hidden]){animation:ogin .32s cubic-bezier(.2,.85,.25,1)}
 .ogr.ogout{animation:ogout .2s ease-in forwards}
 @keyframes ogin{from{opacity:0;transform:translateY(10px) scale(.86)}to{opacity:1;transform:none}}
 @keyframes ogout{to{opacity:0;transform:translateY(8px) scale(.9)}}
-.ogfab[aria-expanded=true]{background:#5E2A86;box-shadow:0 0 0 3px rgba(199,166,239,.35)}
+
 @media (prefers-reduced-motion:reduce){.ogr:not([hidden]),.ogr.ogout{animation:none}}
 @media (max-width:520px){.ogr{left:10px;right:10px;width:auto;bottom:56px;max-height:calc(100vh - 128px);transform-origin:30px calc(100% + 18px)}}
 /* ---------- smart search ---------- */
@@ -995,7 +1004,7 @@ html.isfs .arrows{opacity:.55}html.isfs .arrows:hover{opacity:1}
 <div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="Deck menu" hidden>
 <div class="mhead"><img src="img/logo.png" alt="Oongalee"><p>Oongalee × Talon Canada · Planning and buying guide</p><button type="button" class="mclose" id="mclose" aria-label="Close menu">×</button></div>
 <nav class="mcols" id="mcols" aria-label="Slides"></nav>
-<div class="mfoot"><button type="button" id="fs" class="mbtn">Full screen</button><p>Use ← → to move through the deck · Esc closes this menu</p></div>
+<div class="mfoot"><button type="button" id="fs" class="mbtn">Full screen</button><button type="button" id="mreg" class="mbtn2" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="mregL">Register for updates</span></button><p>Use ← → to move through the deck · Esc closes this menu</p><p class="mpriv" id="mpriv" hidden>This deck measures how it&#8217;s used, to improve it. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></p></div>
 </div>
 
 <style>
@@ -1059,8 +1068,8 @@ const secIdx=SECS.map(x=>pages.findIndex(p=>p.id==x[1]));
 $('#mcols').innerHTML=SECS.map((x,k)=>{const a=secIdx[k],b=k+1<SECS.length?secIdx[k+1]:pages.length;
   return `<div class="mcol" style="transition-delay:${calm?0:60+k*60}ms"><p class="no">${x[0]==='Overview'?'00':x[0]}</p><h3>${x[2]}</h3><ul>${pages.slice(a,b).map((p,i)=>`<li><button type="button" data-i="${a+i}"><span>${String(a+i+1).padStart(2,'0')}</span>${(NAMES[p.id]||p.id).replace(/^Part \d · /,'Intro: ')}</button></li>`).join('')}</ul></div>`}).join('');
 const menu=$('#menu'),burger=$('#burger');let mTimer2;
-function openMenu(){clearTimeout(mTimer2);menu.hidden=false;burger.setAttribute('aria-expanded','true');burger.setAttribute('aria-label','Close deck menu');requestAnimationFrame(()=>menu.classList.add('open'));const c=menu.querySelector('button[aria-current=true]')||$('#mclose');setTimeout(()=>c.focus(),50)}
-function closeMenu(back){menu.classList.remove('open');burger.setAttribute('aria-expanded','false');burger.setAttribute('aria-label','Open deck menu');mTimer2=setTimeout(()=>{menu.hidden=true},calm?0:300);if(back)burger.focus()}
+function openMenu(){clearTimeout(mTimer2);document.documentElement.classList.add('menu-open');menu.hidden=false;burger.setAttribute('aria-expanded','true');burger.setAttribute('aria-label','Close deck menu');requestAnimationFrame(()=>menu.classList.add('open'));const c=menu.querySelector('button[aria-current=true]')||$('#mclose');setTimeout(()=>c.focus(),50)}
+function closeMenu(back){document.documentElement.classList.remove('menu-open');menu.classList.remove('open');burger.setAttribute('aria-expanded','false');burger.setAttribute('aria-label','Open deck menu');mTimer2=setTimeout(()=>{menu.hidden=true},calm?0:300);if(back)burger.focus()}
 burger.addEventListener('click',()=>menu.hidden||!menu.classList.contains('open')?openMenu():closeMenu(true));$('#mclose').addEventListener('click',()=>closeMenu(true));
 $('#mcols').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b)return;closeMenu();go(+b.dataset.i)});
 menu.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();closeMenu(true)}if(e.key==='Tab'){const f=[...menu.querySelectorAll('button')].filter(x=>x.offsetParent);const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}}});
@@ -2169,7 +2178,7 @@ window.__og={PATH_MODE,pages,cur,idFromURL,esc,planner:()=>plLast,version:OGV?OG
 }
 </script>
 <!-- usage analytics + optional sign-up: active only on the hosted site (per-slide paths), never in the offline copy or the Claude viewer -->
-<div class="ogn" id="ogNotice" hidden><button type="button" class="ogfab" id="ogRegOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="ogFabL">Register for updates</span></button><span class="ogt">This deck measures how it&#8217;s used, to improve it.</span> <a href="/privacy" target="_blank" rel="noopener">Privacy</a></div>
+<div class="ogn" id="ogNotice" hidden><button type="button" class="ogfab" id="ogRegOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="ogFabL">Register for updates</span></button><span class="ogsep" aria-hidden="true"></span><a class="ogpriv" href="/privacy" target="_blank" rel="noopener" title="This deck measures how it&#8217;s used, to improve it.">Privacy</a><p class="ogtip" id="ogTip" role="status" hidden>This deck measures how it&#8217;s used, to improve it.</p></div>
 <div class="ogr" id="ogReg" role="dialog" aria-modal="false" aria-labelledby="ogRegT" hidden>
  <button type="button" class="ogx" id="ogRegX" aria-label="Close">×</button>
  <p class="ogk">For agencies and brands</p><h3 id="ogRegT">Get more from this deck</h3>
@@ -2245,11 +2254,16 @@ window.OG_CONFIG={endpoint:'/api/collect',register:'/api/register'};
  const N=document.getElementById('ogNotice'),R=document.getElementById('ogReg'),F=document.getElementById('ogForm'),M=document.getElementById('ogMsg');N.hidden=false;document.documentElement.classList.add('og-on');
  const GW=(window.OG_DATA&&window.OG_DATA.giveaway)||null,FAB=document.getElementById('ogRegOpen');
  if(GW){const d=document.getElementById('ogDraw'),mm=+GW.minMinutes||0;d.hidden=false;d.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span><b>Win a '+esc(GW.prize)+' every month</b>Each month one active registered user wins. Register, tick the giveaway box'+(mm?', and use the deck for '+mm+'+ minutes in a month to be in that month&#8217;s draw':' and you&#8217;re in every monthly draw')+'.<small>No purchase necessary. <a href="'+esc(GW.rulesUrl)+'" target="_blank" rel="noopener">Rules</a></small></span>';
-  document.getElementById('ogDrawC').hidden=false;document.getElementById('ogFabL').textContent='Win a '+GW.prize;FAB.classList.add('gw');document.getElementById('ogRegT').textContent='Get more from this deck, and a shot at a monthly prize'}
- const reg=LS('og_reg');FAB.setAttribute('aria-controls','ogReg');FAB.setAttribute('aria-expanded','false');const fab=()=>{FAB.hidden=LS('og_reg')==='done';FAB.setAttribute('aria-expanded',String(!R.hidden))};fab();
+  document.getElementById('ogDrawC').hidden=false;document.getElementById('ogFabL').textContent='Win a '+GW.prize;FAB.classList.add('gw');document.getElementById('mregL').textContent='Register · win a '+GW.prize;document.getElementById('mreg').classList.add('gw');document.getElementById('ogRegT').textContent='Get more from this deck, and a shot at a monthly prize'}
+ const reg=LS('og_reg');FAB.setAttribute('aria-controls','ogReg');FAB.setAttribute('aria-expanded','false');const MR=document.getElementById('mreg');document.getElementById('mpriv').hidden=false;
+ const fab=()=>{const done=LS('og_reg')==='done';FAB.hidden=done;MR.hidden=done;FAB.setAttribute('aria-expanded',String(!R.hidden))};fab();
+ /* first visit only: a short note on what the deck measures, then it steps aside (it stays in the menu and on the Privacy page) */
+ if(!LS('og_tip')){LS('og_tip','1');const T=document.getElementById('ogTip');setTimeout(()=>{T.hidden=false;requestAnimationFrame(()=>T.classList.add('on'));setTimeout(()=>{T.classList.remove('on');setTimeout(()=>{T.hidden=true},450)},7000)},1200)}
  const hideReg=()=>{if(R.hidden)return;R.classList.add('ogout');setTimeout(()=>{R.hidden=true;R.classList.remove('ogout');fab()},matchMedia('(prefers-reduced-motion: reduce)').matches?0:190)};
  const openReg=src=>{if(!R.hidden)return;if(src==='auto'&&document.documentElement.classList.contains('isfs'))return;R.classList.remove('ogout');R.hidden=false;fab();track('register_view',{s:sid2(curI),v:src});setTimeout(()=>F.name.focus(),50)};
  const closeReg=why=>{hideReg();track('register_dismiss',{s:sid2(curI),v:why});if(LS('og_reg')!=='done')LS('og_reg','later:'+Date.now())};
+ MR.onclick=()=>{const c=document.getElementById('mclose');if(c)c.click();setTimeout(()=>openReg(GW?'menu_giveaway':'menu'),320)};
+ const MN=document.getElementById('menu');if(MN)new MutationObserver(()=>{if(!MN.hidden&&!R.hidden)hideReg()}).observe(MN,{attributes:true,attributeFilter:['hidden']});
  FAB.onclick=()=>{if(LS('og_reg')==='done')return;if(!R.hidden){closeReg('button');FAB.focus();return}openReg(GW?'giveaway_button':'button')};
  document.getElementById('ogRegX').onclick=()=>closeReg('close');document.getElementById('ogLater').onclick=()=>closeReg('later');
  R.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeReg('escape')});
