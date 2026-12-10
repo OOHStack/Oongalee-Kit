@@ -23,7 +23,14 @@ td{padding:6px 8px;border-bottom:1px solid #F1ECF5;vertical-align:middle}tr.cl{c
 .scroll{max-height:420px;overflow:auto}.ins{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.ins div{background:var(--lav);border-radius:12px;padding:10px 12px;font-size:13px}.ins b{display:block;font-size:12px;color:var(--acc);text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px}
 .heat{display:grid;grid-template-columns:34px repeat(24,1fr);gap:2px;font-size:10px;color:var(--muted)}.heat i{display:block;height:16px;border-radius:3px;background:var(--acc)}
 .empty{color:var(--muted);font-size:13px;padding:10px 0}
-.login{max-width:380px;margin:12vh auto;background:#fff;border-radius:18px;padding:28px;border:1px solid var(--line)}.login h1{font-size:22px;margin:4px 0 14px}.login input{width:100%;min-height:42px;border:1px solid #D6C9DF;border-radius:10px;padding:0 12px;margin:6px 0 12px}
+#loginV{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#120D1C url(/img/cover.jpg) center/cover no-repeat}
+#loginV[hidden]{display:none}
+#loginV::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(18,13,28,.92) 0%,rgba(39,26,53,.78) 55%,rgba(112,53,155,.55) 100%)}
+.login{position:relative;width:100%;max-width:400px;background:#fff;border-radius:20px;padding:30px 30px 26px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.login .lg{display:block;height:34px;width:auto;margin-bottom:20px}.login h1{font-size:24px;margin:4px 0 6px}.login .ls{font-size:13px;color:var(--muted);margin:0 0 18px}
+.login label{font-size:13px;font-weight:600}.login input{width:100%;min-height:44px;border:1px solid #D6C9DF;border-radius:10px;padding:0 12px;margin:6px 0 10px;background:#fff}
+.login input:focus-visible,.login .btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.login .btn{width:100%;min-height:44px;margin-top:4px}.login .err{min-height:0;margin:0 0 8px}.login .err:empty{display:none}
+.lfoot{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:12px;color:rgba(255,255,255,.55)}
 .btn{background:var(--acc);color:#fff;border:0;border-radius:99px;padding:9px 18px;font-weight:600;cursor:pointer}.btn2{background:#fff;color:var(--acc);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-weight:600;cursor:pointer;font-size:13px}
 .err{color:#8C1F1F;font-size:13px;min-height:18px}.k{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
 .drawer{position:fixed;inset:0 0 0 auto;width:min(620px,100vw);background:#fff;z-index:20;box-shadow:-20px 0 50px rgba(0,0,0,.25);display:flex;flex-direction:column}.drawer[hidden]{display:none}
@@ -34,7 +41,7 @@ td{padding:6px 8px;border-bottom:1px solid #F1ECF5;vertical-align:middle}tr.cl{c
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(4,1fr)}.c8,.c6,.c4,.c5,.c7{grid-column:span 12}.ins{grid-template-columns:1fr}}
 </style></head>
 <body>
-<div id="loginV" hidden><form class="login" id="loginF"><p class="k">Oongalee agency deck</p><h1>Deck analytics</h1><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required><p class="err" id="lerr" role="alert"></p><button class="btn" type="submit">Sign in</button></form></div>
+<div id="loginV" hidden><form class="login" id="loginF"><img class="lg" src="/img/logo-plum.png" alt="Oongalee"><p class="k">Agency deck</p><h1>Deck analytics</h1><p class="ls">Sign in to see how the deck is being used.</p><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required><p class="err" id="lerr" role="alert"></p><button class="btn" type="submit">Sign in</button></form><p class="lfoot">Restricted to the Oongalee team</p></div>
 <div id="appV" hidden>
 <div class="top"><h1>Oongalee deck <span>analytics</span></h1><span class="sp"></span>
 <select id="days" aria-label="Date range"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option><option value="0">All time</option></select>
