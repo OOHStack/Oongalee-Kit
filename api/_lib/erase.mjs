@@ -25,6 +25,7 @@ export async function erasePerson(pool, seed) {
     await c.query('delete from og_visitors where vid = any($1)', [V]);
     const ld = (await c.query('delete from og_leads where id = any($1)', [[...leadIds]])).rowCount;
     const rc = (await c.query('delete from og_recipients where token = any($1)', [T])).rowCount;
+    await c.query("update og_draws set winner_name='Removed on request', winner_company=null, lead_id=null where lead_id = any($1)", [[...leadIds]]);
     const out = { leads: ld, recipients: rc, sessions: ss, events: ev, devices: V.length };
     for (const e of E.length ? E : [null]) await logPrivacy(c, 'erased', hashEmail(e) || 'token:' + T.join(','), JSON.stringify(out));
     await c.query('commit');

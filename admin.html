@@ -49,18 +49,19 @@ select{appearance:none;-webkit-appearance:none;background-image:url("data:image/
 table.ed input{width:100%;min-height:30px;border:1px solid #E2D8EA;border-radius:6px;padding:0 6px;text-align:right}table.ed td:first-child input{text-align:left}
 .slots{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}.slot{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:12.5px}.slot .pv{aspect-ratio:9/14;background:var(--lav);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11.5px;text-align:center}.slot .pv img,.slot .pv video{width:100%;height:100%;object-fit:cover}
 .chk{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 12px;font-size:12.5px}.chk label{display:flex;gap:6px;align-items:center;font-weight:400}
-.ok{color:var(--ok);font-size:13px}.warnb{background:var(--amber);color:var(--amberink);border-radius:10px;padding:8px 12px;font-size:13px}
+.ok{color:var(--ok);font-size:13px}
+.stage{background:#120D1C;border-radius:14px;overflow:hidden;line-height:0}.stage canvas{width:100%;height:auto;display:block}.gwst select{min-height:30px;border:1px solid #D6C9DF;border-radius:8px;padding:0 30px 0 8px;font-size:12.5px;background-color:#fff}.warnb{background:var(--amber);color:var(--amberink);border-radius:10px;padding:8px 12px;font-size:13px}
 @media (max-width:1100px){.fg,.fg.c3{grid-template-columns:1fr 1fr}.slots{grid-template-columns:repeat(2,1fr)}.chk{grid-template-columns:1fr 1fr}}
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(4,1fr)}.c8,.c6,.c4,.c5,.c7{grid-column:span 12}.ins{grid-template-columns:1fr}}
 </style></head>
 <body>
 <div id="loginV" hidden><form class="login" id="loginF"><img class="lg" src="/img/logo-plum.png" alt="Oongalee"><p class="k">Agency deck</p><h1>Deck analytics</h1><p class="ls">Sign in to see how the deck is being used.</p><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required><p class="err" id="lerr" role="alert"></p><button class="btn" type="submit">Sign in</button></form><p class="lfoot">Restricted to the Oongalee team</p></div>
 <div id="appV" hidden>
-<div class="top"><h1>Oongalee deck <span>admin</span></h1><nav class="tabs" role="tablist" aria-label="Sections"><button type="button" role="tab" data-v="main" aria-selected="true">Analytics</button><button type="button" role="tab" data-v="invV" aria-selected="false">Inventory</button><button type="button" role="tab" data-v="rateV" aria-selected="false">Rate card</button><button type="button" role="tab" data-v="verV" aria-selected="false">Versions</button><button type="button" role="tab" data-v="rcpV" aria-selected="false">Recipients</button></nav><span class="sp"></span><span class="actl"><select id="vf" aria-label="Deck version"><option value="">All versions</option><option value="_generic">General deck</option></select>
+<div class="top"><h1>Oongalee deck <span>admin</span></h1><nav class="tabs" role="tablist" aria-label="Sections"><button type="button" role="tab" data-v="main" aria-selected="true">Analytics</button><button type="button" role="tab" data-v="invV" aria-selected="false">Inventory</button><button type="button" role="tab" data-v="rateV" aria-selected="false">Rate card</button><button type="button" role="tab" data-v="verV" aria-selected="false">Versions</button><button type="button" role="tab" data-v="rcpV" aria-selected="false">Recipients</button><button type="button" role="tab" data-v="gwV" aria-selected="false">Giveaway</button></nav><span class="sp"></span><span class="actl"><select id="vf" aria-label="Deck version"><option value="">All versions</option><option value="_generic">General deck</option></select>
 <select id="days" aria-label="Date range"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option><option value="0">All time</option></select>
 <label><input type="checkbox" id="internal"> Include our team</label><button id="refresh" type="button">Refresh</button></span><button id="logout" type="button">Sign out</button></div>
 <main id="main"><p class="empty">Loading…</p></main>
-<main id="invV" hidden></main><main id="rateV" hidden></main><main id="verV" hidden></main><main id="rcpV" hidden></main>
+<main id="invV" hidden></main><main id="rateV" hidden></main><main id="verV" hidden></main><main id="rcpV" hidden></main><main id="gwV" hidden></main>
 </div>
 <aside class="drawer" id="drawer" hidden aria-label="Visitor timeline"><header><div id="dh"></div><button class="btn2" id="dx" type="button">Close</button></header><div class="body" id="db"></div></aside>
 <script>
@@ -153,8 +154,8 @@ const post=(u,b,m='POST')=>api(u,{method:m,headers:{'Content-Type':'application/
 const dbMsg=j=>`<div class="card"><h2>${esc(j.error||'Could not load.')}</h2><p class="sub">Connect the Neon database to the project in Vercel, then redeploy.</p></div>`;
 let VIEW='main';
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-function show(v){VIEW=v;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));['main','invV','rateV','verV','rcpV'].forEach(id=>$('#'+id).hidden=id!==v);document.querySelector('.actl').hidden=v!=='main';
-  if(v==='invV')loadInv();if(v==='rateV')loadRate();if(v==='verV')loadVer();if(v==='rcpV')loadRcp();history.replaceState(null,'','#'+v)}
+function show(v){VIEW=v;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));['main','invV','rateV','verV','rcpV','gwV'].forEach(id=>$('#'+id).hidden=id!==v);document.querySelector('.actl').hidden=v!=='main';
+  if(v==='invV')loadInv();if(v==='rateV')loadRate();if(v==='verV')loadVer();if(v==='rcpV')loadRcp();if(v==='gwV')loadGw();history.replaceState(null,'','#'+v)}
 /* inventory */
 const FIELDS=[['name','Venue name',/^(venue|location|restaurant|store|site)?\s*(name)?$|^venue|^location name|^restaurant/i],['partner','Partner or brand',/partner|brand|chain|banner|group|operator/i],['address','Address',/address|street/i],['city','City',/^city|town|municipality/i],['province','Province',/prov|state|region/i],['market','Market (optional)',/market|metro|dma|cma/i],['units','Tabletop units',/unit|tablet|screen|device|qty|quantity|count/i],['lat','Latitude',/^lat/i],['lon','Longitude',/^(lon|lng|long)/i],['status','Status (optional)',/status|active|state of/i]];
 let INV=null,UP=null;
@@ -308,8 +309,114 @@ function renderRcp(){const m=$('#rcpV'),a=RCP.alerts,R=RCP.recipients,vopts=(sel
   if(!r.ok){$('#alMsg').textContent=r.j.error||'Could not save.';return false}await loadRcp();$('#alMsg').textContent='Saved.';return true};
  $('#alSave').onclick=()=>saveAl();if($('#alClr'))$('#alClr').onclick=()=>{if(confirm('Remove the webhook? Alerts stop until you add one again.'))saveAl({webhook:''})};
  $('#alTest').onclick=async()=>{$('#alMsg').textContent='Sending…';const r=await post('/api/admin/recipients',{op:'test'});$('#alMsg').textContent=r.ok?'Sent. Check your channel.':(r.j.error||'Could not send.')}}
+/* ---------- monthly giveaway: settings, draw animation, winners tracker ---------- */
+let GWD=null,GWM=null,GWA=null;
+const mLabel=m=>new Date(m+'-15T12:00:00Z').toLocaleDateString('en-CA',{month:'long',year:'numeric',timeZone:'UTC'});
+const ST={drawn:'Drawn',contacted:'Contacted',skill_passed:'Skill question passed',prize_sent:'Prize sent',void:'Void'};
+const monthsBack=(cur,n)=>{const out=[];let[y,m]=cur.split('-').map(Number);for(let i=0;i<n;i++){out.push(y+'-'+String(m).padStart(2,'0'));m--;if(!m){m=12;y--}}return out};
+const prevMonth=cur=>monthsBack(cur,2)[1];
+async function loadGw(month){const m=$('#gwV');if(!GWD)m.innerHTML='<p class="empty">Loading…</p>';const cur=GWD?GWD.current:null;
+ GWM=month||GWM||null;const r=await api('/api/admin/giveaway'+(GWM?'?month='+GWM:''));const j=await r.json().catch(()=>({}));if(!r.ok){m.innerHTML=dbMsg(j);return}
+ if(!GWM){GWM=prevMonth(j.current);return loadGw(GWM)}GWD=j;renderGw()}
+function renderGw(){const g=GWD.settings,m=$('#gwV'),E=GWD.eligible||[],live=GWD.draws.find(d=>d.month===GWM&&d.status!=='void'),ended=GWM<GWD.current;
+ const months=monthsBack(GWD.current,13);
+ m.innerHTML=`<div class="grid">
+ <section class="card c7"><h2>Draw a winner</h2><p class="sub">Eligible: registered, ticked the giveaway box, and used the deck for at least ${nf(g.minMinutes)} minute${g.minMinutes==1?'':'s'} in the month (Toronto time). One entry per email. Your team’s visits don’t count.</p>
+  <div class="lk"><select id="gwMo" aria-label="Month">${months.map(x=>`<option value="${x}"${x===GWM?' selected':''}>${mLabel(x)}${x===GWD.current?' (in progress)':''}</option>`).join('')}</select>
+   <span class="note"><b>${nf(E.length)}</b> eligible ${E.length===1?'entry':'entries'}</span></div>
+  <div class="row2">${live?`<span class="tag y">Winner drawn</span> <b>${esc(live.display)}</b> <span class="note">${esc(live.winner_company||'')} · ${ST[live.status]}</span><button class="btn2" type="button" id="gwShow">Show the reveal</button>`
+   :`<button class="btn" type="button" id="gwDraw"${!ended||!E.length?' disabled style="opacity:.5;cursor:not-allowed"':''}>Draw ${esc(mLabel(GWM))} winner</button>`}<button class="btn2" type="button" id="gwPrac"${E.length?'':' disabled'}>Practice run</button><span class="note" id="gwMsg" role="status"></span></div>
+  ${!ended?`<p class="note">This month is still running. You can draw it from ${mLabel(monthsBack(GWD.current,1)[0])} 1 onward; a practice run shows the animation now without recording anything.</p>`:''}
+  <details style="margin-top:12px"${E.length?' open':''}><summary class="fl" style="cursor:pointer">Eligible entries</summary><div style="margin-top:6px">${table([{h:'Entry',f:(r)=>'#'+String(E.indexOf(r)+1).padStart(3,'0')},{h:'Name',f:r=>esc(r.name)},{h:'Company',f:r=>esc(r.company||'')},{h:'Active time',n:1,f:r=>dur(r.ms)},{h:'Visits',n:1,f:r=>nf(r.sessions)}],E,{scroll:1})}</div></details></section>
+ <section class="card c5"><h2>Giveaway settings</h2><p class="sub">The deck mentions the giveaway, and the <a href="/contest-rules" target="_blank" rel="noopener">rules page</a> goes live, only while this is on.</p>
+  <label class="fl" style="display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:10px"><input type="checkbox" id="gOn"${g.enabled?' checked':''}> Giveaway is on</label>
+  <div class="fg c2"><div class="f"><label for="gPz">Prize</label><input id="gPz" value="${esc(g.prize)}"></div><div class="f"><label for="gMin">Minimum active minutes per month</label><input id="gMin" type="number" min="0" max="120" value="${esc(g.minMinutes)}"></div>
+  <div class="f"><label for="gSp">Sponsor legal name</label><input id="gSp" value="${esc(g.sponsor)}" placeholder="e.g. Oongalee Media Inc."></div><div class="f"><label for="gCt">Contact email for the rules</label><input id="gCt" value="${esc(g.contact)}" placeholder="giveaway@…"></div>
+  <div class="f"><label for="gRg">Open to residents of</label><input id="gRg" value="${esc(g.region)}"></div><div class="f"><label for="gEx">Past winners sit out for (months)</label><input id="gEx" type="number" min="0" max="36" value="${esc(g.excludeWinnersMonths)}"></div></div>
+  <label class="fl" style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:10px"><input type="checkbox" id="gFull"${g.fullNames?' checked':''}> Show full names in announcements (otherwise “Daniel M.”)</label>
+  <div class="row2"><button class="btn" type="button" id="gSave">Save settings</button><span class="note" id="gMsg" role="status"></span></div>
+  <p class="warnb" style="margin-top:12px">Before turning this on, have the rules page reviewed. In Canada a prize draw needs a skill-testing question (the rules include one), and Quebec residents are excluded unless the contest is registered with the Régie. Many agencies cap the gifts their staff can accept, so the rules make that the entrant’s responsibility.</p></section>
+ <section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2>Announcement</h2><p class="sub" style="margin:0">Plays the reveal, then holds on the final frame. Download it as an image for your email, or screen-record the animation.</p></div>
+  <div class="lk"><button class="btn2" type="button" id="gwRe" disabled>Replay</button><button class="btn2" type="button" id="gwBoard">Winners board</button><button class="btn2" type="button" id="gwCopy" disabled>Copy image</button><button class="btn" type="button" id="gwDl" disabled>Download PNG</button></div></div>
+  <div class="stage" style="margin-top:12px"><canvas id="gwCv" width="1200" height="675" aria-label="Giveaway announcement"></canvas></div></section>
+ <section class="card c12"><h2>Winners tracker</h2><p class="sub">Every official draw, including voided ones and why. Move each winner along as you contact them, check the skill-testing answer and send the prize.</p><div id="gwT"></div></section></div>`;
+ $('#gwMo').onchange=e=>loadGw(e.target.value);
+ $('#gSave').onclick=async()=>{$('#gMsg').textContent='Saving…';const r=await post('/api/admin/giveaway',{op:'settings',enabled:$('#gOn').checked,prize:$('#gPz').value,minMinutes:$('#gMin').value,sponsor:$('#gSp').value,contact:$('#gCt').value,region:$('#gRg').value,excludeWinnersMonths:$('#gEx').value,fullNames:$('#gFull').checked});
+  if(!r.ok){$('#gMsg').textContent=r.j.error||'Could not save.';return}await loadGw();$('#gMsg').textContent=r.j.settings.enabled?'Saved. The deck shows the giveaway within a minute.':'Saved.'};
+ if($('#gwDraw'))$('#gwDraw').onclick=async()=>{if(!confirm(`Draw the ${mLabel(GWM)} winner from ${E.length} eligible ${E.length===1?'entry':'entries'}? The result is recorded and can’t be undone, only voided with a reason.`))return;
+  $('#gwMsg').textContent='Drawing…';const r=await post('/api/admin/giveaway',{op:'draw',month:GWM});if(!r.ok){$('#gwMsg').textContent=r.j.error||'Draw failed.';return}
+  const d=r.j.draw;GWA={month:GWM,n:r.j.entries,index:r.j.index,name:d.display,company:d.winner_company,prize:d.prize,date:d.drawn_at};await loadGw(GWM);playReveal(GWA);$('#gwCv').scrollIntoView({behavior:'smooth',block:'center'})};
+ if($('#gwShow'))$('#gwShow').onclick=()=>showDraw(live);
+ $('#gwPrac').onclick=()=>{if(!E.length)return;const i=Math.floor(Math.random()*E.length);playReveal({month:GWM,n:E.length,index:i,name:E[i].display,company:E[i].company,prize:g.prize,date:new Date().toISOString(),practice:true})};
+ $('#gwBoard').onclick=drawBoard;$('#gwRe').onclick=()=>GWA&&playReveal(GWA);
+ $('#gwDl').onclick=()=>$('#gwCv').toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=($('#gwCv').dataset.name||'oongalee-giveaway')+'.png';a.click()});
+ $('#gwCopy').onclick=()=>$('#gwCv').toBlob(b=>navigator.clipboard.write([new ClipboardItem({'image/png':b})]).then(()=>{$('#gwCopy').textContent='Copied'},()=>{$('#gwCopy').textContent='Copy not allowed: use Download'}));
+ renderGwT();if(GWA)paintStatic(GWA);else if(live)showDraw(live,true);else idleStage()}
+function renderGwT(){const D=GWD.draws;$('#gwT').innerHTML=table([{h:'Month',f:r=>esc(mLabel(r.month))},{h:'Winner',f:r=>`<b>${esc(r.display||'')}</b>${r.email?`<br><span class="note">${esc(r.email)}</span>`:''}`},{h:'Company',f:r=>esc(r.winner_company||'')},{h:'Prize',f:r=>esc(r.prize||'')},{h:'Entries',n:1,f:r=>nf(r.entries)},{h:'Drawn',f:r=>new Date(r.drawn_at).toLocaleDateString('en-CA')},
+  {h:'Status',f:r=>r.status==='void'?`<span class="tag w">Void</span><br><span class="note">${esc(r.void_reason||'')}</span>`:`<span class="gwst"><select data-st="${r.id}">${Object.entries(ST).map(([k,l])=>`<option value="${k}"${r.status===k?' selected':''}>${l}</option>`).join('')}</select></span>`},
+  {h:'',f:r=>r.status==='void'?'':`<button class="btn2" type="button" data-sh="${r.id}">Show</button>`}],D);
+ $('#gwT').querySelectorAll('[data-st]').forEach(sel=>sel.onchange=async()=>{const id=+sel.dataset.st,d=GWD.draws.find(x=>+x.id===id);let reason=null;
+  if(sel.value==='void'){reason=prompt('Why is this draw void? For example: did not reply within 7 days, or answered the skill question incorrectly.');if(!reason){sel.value=d.status;return}}
+  const r=await post('/api/admin/giveaway',{op:'status',id,status:sel.value,reason});if(!r.ok){alert(r.j.error||'Could not save.');sel.value=d.status;return}
+  if(sel.value==='void'&&confirm('Voided. Draw a replacement winner for '+mLabel(d.month)+' now? The voided winner is left out.')){const q=await post('/api/admin/giveaway',{op:'draw',month:d.month});if(!q.ok)alert(q.j.error||'Draw failed.');else{GWM=d.month;const w=q.j.draw;GWA={month:d.month,n:q.j.entries,index:q.j.index,name:w.display,company:w.winner_company,prize:w.prize,date:w.drawn_at};await loadGw(GWM);playReveal(GWA);return}}
+  loadGw(GWM)});
+ $('#gwT').querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{showDraw(GWD.draws.find(x=>+x.id===+b.dataset.sh));$('#gwCv').scrollIntoView({behavior:'smooth',block:'center'})})}
+function showDraw(d,still){const n=d.entries||1,idx=Math.min(n-1,d.entry||0);const o={month:d.month,n,index:idx,name:d.display,company:d.winner_company,prize:d.prize,date:d.drawn_at};if(still){GWA=o;paintStatic(o)}else playReveal(o)}
+/* canvas */
+const CW=1200,CH=675,COL=['#C7A6EF','#F6DFA8','#FFFFFF','#9B4FC9','#FFB4D2','#7FD1AE'];
+let LOGO=null;const logo=()=>LOGO||(LOGO=new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src='/img/logo.png'}));
+const fontsReady=()=>Promise.all(['400','600','700'].map(w=>document.fonts.load(w+' 40px Poppins'))).catch(()=>{});
+function rr(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()}
+function fit(x,txt,max,size,weight){let s=size;do{x.font=`${weight} ${s}px Poppins`;s-=2}while(x.measureText(txt).width>max&&s>14);return x.font}
+function bg(x,img){const g=x.createLinearGradient(0,0,CW,CH);g.addColorStop(0,'#1A1126');g.addColorStop(.55,'#2E1B44');g.addColorStop(1,'#5B2A86');x.fillStyle=g;x.fillRect(0,0,CW,CH);
+ for(const[cx,cy,r,a]of[[180,560,420,.35],[1060,120,380,.3],[640,330,300,.12]]){const rg=x.createRadialGradient(cx,cy,0,cx,cy,r);rg.addColorStop(0,`rgba(155,79,201,${a})`);rg.addColorStop(1,'rgba(155,79,201,0)');x.fillStyle=rg;x.fillRect(0,0,CW,CH)}
+ if(img){const h=34,w=img.width/img.height*h;x.save();x.filter='brightness(0) invert(1)';x.drawImage(img,56,44,w,h);x.restore()}
+ x.font='600 13px Poppins';const tag='MONTHLY GIVEAWAY',tw=x.measureText(tag).width+36;x.fillStyle='rgba(199,166,239,.16)';rr(x,CW-56-tw,44,tw,34,17);x.fill();x.strokeStyle='rgba(199,166,239,.45)';x.lineWidth=1;x.stroke();x.fillStyle='#E4D4F7';x.textAlign='center';x.textBaseline='middle';x.fillText(tag,CW-56-tw/2,61.5)}
+function chrome(x,o,img,phase){bg(x,img);x.textAlign='center';x.textBaseline='alphabetic';
+ x.fillStyle='#C7A6EF';x.font='600 16px Poppins';x.letterSpacing='4px';x.fillText(mLabel(o.month).toUpperCase()+' DRAW',CW/2,140);x.letterSpacing='0px';
+ if(phase<1){x.fillStyle='#fff';x.font='700 40px Poppins';x.fillText('And the winner is…',CW/2,196)}
+ x.fillStyle='rgba(228,212,247,.72)';x.font='400 15px Poppins';const dt=new Date(o.date).toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'});
+ x.fillText(`Prize: ${o.prize} · Chosen at random by computer from ${nf(o.n)} eligible ${o.n===1?'entry':'entries'} · Drawn ${dt}`,CW/2,CH-46);
+ if(o.practice){x.save();x.translate(CW/2,CH/2);x.rotate(-.18);x.fillStyle='rgba(255,255,255,.09)';x.font='700 64px Poppins';x.fillText('PRACTICE RUN · NOT A REAL DRAW',0,20);x.restore()}}
+const RH=78,REELY=392,REELW=560;
+const lab=(o,i)=>'Entry '+String(((i%o.n)+o.n)%o.n+1).padStart(3,'0');
+function reel(x,o,pos,glow){const X=(CW-REELW)/2;x.save();rr(x,X,REELY-RH*2.2,REELW,RH*4.4,22);x.fillStyle='rgba(255,255,255,.05)';x.fill();x.clip();
+ const base=Math.floor(pos);for(let k=-3;k<=3;k++){const i=base+k,y=REELY+(i-pos)*RH,d=Math.abs(y-REELY)/RH;x.globalAlpha=Math.max(0,1-d*.42);x.fillStyle='#fff';x.font=`600 ${Math.round(34-d*5)}px Poppins`;x.textAlign='center';x.textBaseline='middle';x.fillText(lab(o,i),CW/2,y)}
+ x.globalAlpha=1;const fade=(y0,y1,c0,c1)=>{const g=x.createLinearGradient(0,y0,0,y1);g.addColorStop(0,c0);g.addColorStop(1,c1);x.fillStyle=g;x.fillRect(X,y0,REELW,y1-y0)};
+ fade(REELY-RH*2.2,REELY-RH*1.1,'rgba(30,18,46,.95)','rgba(30,18,46,0)');fade(REELY+RH*1.1,REELY+RH*2.2,'rgba(60,32,90,0)','rgba(60,32,90,.95)');x.restore();
+ x.save();rr(x,X+18,REELY-RH/2,REELW-36,RH,RH/2);x.strokeStyle=`rgba(246,223,168,${.55+.45*glow})`;x.lineWidth=3;x.shadowColor='rgba(246,223,168,.8)';x.shadowBlur=18*glow;x.stroke();x.restore()}
+function winner(x,o,k){const e=1-Math.pow(1-k,3),W=760*e+ (REELW-36)*(1-e),H=150*e+RH*(1-e),X=(CW-W)/2,Y=REELY-H/2+ -10*e;
+ x.save();x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=40*e;x.shadowOffsetY=14*e;rr(x,X,Y,W,H,Math.min(H/2,36));x.fillStyle='#fff';x.fill();x.restore();
+ x.globalAlpha=Math.min(1,k*1.6);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#271A35';fit(x,o.name,W-80,54,'700');x.fillText(o.name,CW/2,Y+H/2-(o.company?18:0)*e);
+ if(o.company){x.fillStyle='#70359B';fit(x,o.company,W-80,24,'600');x.fillText(o.company,CW/2,Y+H/2+34*e)}x.globalAlpha=1;
+ x.fillStyle='#fff';x.font='700 40px Poppins';x.textBaseline='alphabetic';x.globalAlpha=Math.min(1,k*1.4);x.fillText('Congratulations!',CW/2,196);x.globalAlpha=1}
+function confetti(seed){let s=seed||7;const rnd=()=>((s=(s*16807)%2147483647)/2147483647);const P=[];for(let i=0;i<190;i++){const side=i%2?1:-1;P.push({x:CW/2+side*(120+rnd()*80),y:REELY,vx:side*(2+rnd()*9),vy:-(8+rnd()*10),r:rnd()*6.28,vr:(rnd()-.5)*.4,w:6+rnd()*8,h:4+rnd()*6,c:COL[i%COL.length]})}return P}
+function drawConf(x,P,t){for(const p of P){const tt=t*60,X=p.x+p.vx*tt*.9,Y=p.y+p.vy*tt+.22*tt*tt*.9;if(Y>CH+20)continue;x.save();x.translate(X,Y);x.rotate(p.r+p.vr*tt);x.fillStyle=p.c;x.globalAlpha=Math.max(0,1-t/4);x.fillRect(-p.w/2,-p.h/2,p.w,Math.abs(Math.cos(p.r+tt*.1))*p.h+1);x.restore()}}
+async function idleStage(){const x=$('#gwCv').getContext('2d');await fontsReady();const img=await logo();bg(x,img);x.textAlign='center';x.fillStyle='rgba(228,212,247,.8)';x.font='600 22px Poppins';x.fillText('Run a draw, a practice run or the winners board to fill this frame.',CW/2,CH/2)}
+let raf=0;
+async function playReveal(o){GWA=o;cancelAnimationFrame(raf);await fontsReady();const img=await logo(),x=$('#gwCv').getContext('2d');$('#gwCv').dataset.name='oongalee-giveaway-'+o.month+(o.practice?'-practice':'');
+ ['#gwRe','#gwDl','#gwCopy'].forEach(s=>{const b=$(s);if(b){b.disabled=true;if(s==='#gwCopy')b.textContent='Copy image'}});
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,SPIN=reduce?.01:5.6,turns=Math.max(3,Math.ceil(40/o.n)),target=turns*o.n+o.index,start=o.index-2,P=confetti(o.n*97+o.index+1),t0=performance.now();
+ const frame=now=>{const t=(now-t0)/1000;if(t<SPIN){const k=t/SPIN,e=1-Math.pow(1-k,4),pos=start+(target-start)*e;chrome(x,o,img,0);reel(x,o,pos,0)}
+  else{const k=Math.min(1,(t-SPIN)/.7);chrome(x,o,img,1);x.globalAlpha=1-k;reel(x,o,target,1);x.globalAlpha=1;winner(x,o,k);if(!reduce)drawConf(x,P,t-SPIN)}
+  if(t<SPIN+4.2)raf=requestAnimationFrame(frame);else{paintStatic(o)}};raf=requestAnimationFrame(frame)}
+async function paintStatic(o){await fontsReady();const img=await logo(),x=$('#gwCv').getContext('2d');chrome(x,o,img,1);winner(x,o,1);
+ /* a light, settled confetti scatter for the still */
+ let s=o.n*13+o.index+5;const rnd=()=>((s=(s*16807)%2147483647)/2147483647);for(let i=0;i<70;i++){const X=rnd()*CW,Y=110+rnd()*(CH-200);if(Math.abs(X-CW/2)<400&&Math.abs(Y-REELY)<110)continue;x.save();x.translate(X,Y);x.rotate(rnd()*6.28);x.fillStyle=COL[i%COL.length];x.globalAlpha=.75;x.fillRect(-5,-3,10,6);x.restore()}
+ $('#gwCv').dataset.name='oongalee-giveaway-'+o.month+(o.practice?'-practice':'');['#gwRe','#gwDl','#gwCopy'].forEach(sel=>{const b=$(sel);if(b)b.disabled=false})}
+async function drawBoard(){cancelAnimationFrame(raf);GWA=null;await fontsReady();const img=await logo(),x=$('#gwCv').getContext('2d');bg(x,img);
+ const year=+(GWM||GWD.current).slice(0,4),D=GWD.draws.filter(d=>d.status!=='void'&&d.month.startsWith(year+'-'));
+ x.textAlign='center';x.fillStyle='#C7A6EF';x.font='600 16px Poppins';x.letterSpacing='4px';x.fillText(year+' GIVEAWAY WINNERS',CW/2,124);x.letterSpacing='0px';x.fillStyle='#fff';x.font='700 36px Poppins';x.fillText('Congratulations to this year’s winners',CW/2,170);
+ const first=D.length?Math.min(...D.map(z=>+z.month.slice(5))):+(GWD.current.slice(0,4)==year?GWD.current.slice(5):1),M=Array.from({length:13-first},(_,k)=>first+k),rows=Math.ceil(M.length/4),cols=Math.min(4,M.length),gw=250,gh=118,gx=20,gy=14,X0=(CW-(cols*gw+(cols-1)*gx))/2,Y0=200+Math.max(0,(3-rows)*(gh+gy))/2;
+ for(let i=0;i<M.length;i++){const mo=year+'-'+String(M[i]).padStart(2,'0'),d=D.find(z=>z.month===mo),X=X0+(i%cols)*(gw+gx),Y=Y0+Math.floor(i/cols)*(gh+gy);
+  rr(x,X,Y,gw,gh,16);x.fillStyle=d?'#fff':'rgba(255,255,255,.06)';x.fill();if(!d){x.strokeStyle='rgba(199,166,239,.25)';x.lineWidth=1;x.stroke()}
+  x.textAlign='left';x.fillStyle=d?'#70359B':'rgba(199,166,239,.7)';x.font='600 12px Poppins';x.letterSpacing='2px';x.fillText(new Date(mo+'-15T12:00:00Z').toLocaleDateString('en-CA',{month:'long',timeZone:'UTC'}).toUpperCase(),X+18,Y+30);x.letterSpacing='0px';
+  if(d){x.fillStyle='#271A35';fit(x,d.display||'',gw-36,24,'700');x.fillText(d.display||'',X+18,Y+66);x.fillStyle='#63516F';fit(x,d.winner_company||'',gw-36,14,'400');x.fillText(d.winner_company||'',X+18,Y+90)}
+  else{x.fillStyle='rgba(228,212,247,.55)';x.font='400 15px Poppins';x.fillText(mo<GWD.current?'No draw':mo===GWD.current?'Drawing next month':'Coming up',X+18,Y+70)}}
+ x.textAlign='center';x.fillStyle='rgba(228,212,247,.72)';x.font='400 15px Poppins';x.fillText(`One ${GWD.settings.prize} every month for active registered planners · Rules: ${location.host}/contest-rules`,CW/2,CH-40);
+ $('#gwCv').dataset.name='oongalee-giveaway-winners-'+year;['#gwDl','#gwCopy'].forEach(s=>{const b=$(s);b.disabled=false;if(s==='#gwCopy')b.textContent='Copy image'});$('#gwRe').disabled=true}
 api('/api/admin/versions').then(r=>r.ok?r.json():null).then(j=>{if(j){VER=j;syncVf()}}).catch(()=>{});
-if(/^#(invV|rateV|verV|rcpV)$/.test(location.hash))setTimeout(()=>show(location.hash.slice(1)),300);
+if(/^#(invV|rateV|verV|rcpV|gwV)$/.test(location.hash))setTimeout(()=>show(location.hash.slice(1)),300);
 
 boot();
 </script></body></html>

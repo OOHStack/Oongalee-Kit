@@ -50,6 +50,11 @@ alter table og_leads add column if not exists consent_at timestamptz;
 alter table og_leads add column if not exists notice text;
 create table if not exists og_privacy_log (
   id bigserial primary key, ts timestamptz not null default now(), action text not null, subject text, detail text);
+create table if not exists og_draws (
+  id bigserial primary key, month text not null, prize text, lead_id bigint, winner_name text, winner_company text,
+  entries integer not null default 0, entrant_ids jsonb, drawn_at timestamptz not null default now(),
+  status text not null default 'drawn', notes text, void_reason text, practice boolean not null default false);
+create index if not exists og_draws_month on og_draws(month);
 insert into og_versions (slug, agency, agency_short) select 'talon', 'Talon Canada', 'Talon' where not exists (select 1 from og_versions);
 `;
 export async function db() {

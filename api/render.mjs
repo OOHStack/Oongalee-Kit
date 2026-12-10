@@ -4,6 +4,7 @@ import path from 'node:path';
 import { db } from './_lib/db.mjs';
 import { points } from './_lib/inventory.mjs';
 import { getSetting, validSlug, isExpired } from './_lib/settings.mjs';
+import { giveawaySettings, rulesPage, DEFAULTS as GDEF } from './_lib/giveaway.mjs';
 let TPL = null;
 const tpl = () => TPL || (TPL = fs.readFileSync(path.join(process.cwd(), 'deck.html'), 'utf8'));
 const safe = s => String(s || '').replace(/['`]/g, '’').replace(/[<>"\\$]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -34,8 +35,13 @@ export default async function handler(req, res) {
   const vslug = (u.searchParams.get('v') || '').toLowerCase();
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  const data = { base: '', inventory: null, ratecard: null, version: null };
+  const data = { base: '', inventory: null, ratecard: null, version: null, giveaway: null };
   const pool = await db().catch(e => { console.error('render db', e.message); return null; });
+  if (u.searchParams.get('page') === 'rules') {
+    const g = pool ? await giveawaySettings(pool).catch(() => GDEF) : GDEF;
+    res.statusCode = 200; res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
+    return res.end(rulesPage(g));
+  }
   if (pool) {
     try {
       const [inv, rc] = await Promise.all([getSetting(pool, 'inventory', null), getSetting(pool, 'ratecard', null)]);
@@ -46,6 +52,8 @@ export default async function handler(req, res) {
           data.inventory.points = points(rows.map(r => ({ lat: r.lat, lon: r.lon, province: r.province, city: r.city })));
         }
       }
+      const g = await giveawaySettings(pool);
+      if (g.enabled && g.sponsor && g.contact) data.giveaway = { prize: g.prize, minMinutes: g.minMinutes, rulesUrl: '/contest-rules' };
       if (rc && rc.showInDeck !== false) data.ratecard = { cpm: rc.cpm, weeklyRate: rc.weeklyRate, thresholds: rc.thresholds || {}, asOf: rc.asOf, premiumNote: rc.premiumNote };
       if (vslug) {
         const r = validSlug(vslug) ? (await pool.query('select * from og_versions where slug=$1 and enabled', [vslug])).rows[0] : null;

@@ -7,6 +7,7 @@ const collect = (await import('../api/collect.mjs')).default, register = (await 
 const login = (await import('../api/admin/login.mjs')).default, stats = (await import('../api/admin/stats.mjs')).default;
 const timeline = (await import('../api/admin/timeline.mjs')).default, exp = (await import('../api/admin/export.mjs')).default;
 const { getPool } = await import('../api/_lib/db.mjs');
+const giveaway = (await import('../api/admin/giveaway.mjs')).default;
 const recipients = (await import('../api/admin/recipients.mjs')).default, privacy = (await import('../api/admin/privacy.mjs')).default;
 const inventory = (await import('../api/admin/inventory.mjs')).default, ratecard = (await import('../api/admin/ratecard.mjs')).default, versions = (await import('../api/admin/versions.mjs')).default, render = (await import('../api/render.mjs')).default;
 process.chdir(new URL('..', import.meta.url).pathname);
@@ -18,7 +19,7 @@ const call = async (h, { method = 'POST', url = '/', body, headers = {} } = {}) 
   await h(req, res); let j = null; try { j = JSON.parse(out.body) } catch {} return { ...out, json: j };
 };
 let n = 0; const t = async (name, f) => { try { await f(); n++; console.log('ok  ', name) } catch (e) { console.log('FAIL', name, e.message); process.exitCode = 1 } };
-const pool = getPool(); await pool.query('drop table if exists og_events, og_sessions, og_visitors, og_leads, og_settings, og_venues, og_versions, og_recipients, og_privacy_log');
+const pool = getPool(); await pool.query('drop table if exists og_events, og_sessions, og_visitors, og_leads, og_settings, og_venues, og_versions, og_recipients, og_privacy_log, og_draws');
 const vid = 'v-' + Math.random().toString(36).slice(2, 12), sid = 's-' + Math.random().toString(36).slice(2, 12), now = Date.now();
 await t('collect rejects GET and bad ids', async () => { assert.equal((await call(collect, { method: 'GET' })).status, 405); assert.equal((await call(collect, { body: { vid: 'x', sid: 'y' } })).status, 400) });
 await t('collect rejects cross-origin', async () => { assert.equal((await call(collect, { body: { vid, sid }, headers: { origin: 'https://evil.example' } })).status, 403) });
@@ -159,6 +160,49 @@ await t('version expiry, hidden rates and duplicate', async () => {
   r = await call(render, { method: 'GET', url: '/api/render?v=old-one' }); assert.equal(r.status, 200);
   r = await call(versions, { body: { isNew: true, slug: 'old-one', agency: 'Copy' }, headers: { cookie } }); assert.equal(r.status, 409);
 });
+/* giveaway */
+const { monthTO } = await import('../api/_lib/giveaway.mjs');
+const cur = monthTO(), prev = (() => { let [y, m] = cur.split('-').map(Number); m--; if (!m) { m = 12; y-- } return y + '-' + String(m).padStart(2, '0') })();
+const mid = new Date(prev + '-15T17:00:00Z');
+const entrant = async (i, mins, draw = true, email) => {
+  const v = 'v-gw' + String(i).padStart(7, '0');
+  await call(register, { body: { vid: v, name: 'Person' + i + ' Tester', email: email || `p${i}@agency.ca`, company: 'Agency ' + i, consent: false, draw } });
+  await pool.query("update og_leads set created_at = $2 where vid=$1", [v, new Date(prev + '-02T12:00:00Z')]);
+  await pool.query('insert into og_sessions (sid, vid, started_at, last_at, duration_ms) values ($1,$2,$3,$3,$4)', ['s-gw' + i + '-' + Math.random().toString(36).slice(2, 8), v, mid, mins * 60000]);
+};
+await t('giveaway settings need sponsor and contact to turn on', async () => {
+  let r = await call(giveaway, { body: { op: 'settings', enabled: true, prize: '$100 gift card', minMinutes: 3 }, headers: { cookie } }); assert.equal(r.status, 400);
+  r = await call(render, { method: 'GET', url: '/api/render' }); assert(/"giveaway":null/.test(r.body));
+  r = await call(render, { method: 'GET', url: '/api/render?page=rules' }); assert(/no giveaway running/.test(r.body));
+  r = await call(giveaway, { body: { op: 'settings', enabled: true, prize: '$100 gift card', minMinutes: 3, sponsor: 'Oongalee Media Inc.', contact: 'giveaway@oongalee.ca', excludeWinnersMonths: 12 }, headers: { cookie } }); assert.equal(r.status, 200);
+  r = await call(render, { method: 'GET', url: '/api/render' }); assert(/"giveaway":\{"prize":"\$100 gift card","minMinutes":3/.test(r.body));
+  r = await call(render, { method: 'GET', url: '/api/render?page=rules' }); assert(/Oongalee Media Inc\./.test(r.body) && /skill-testing/.test(r.body) && /at least 3 minutes/.test(r.body));
+});
+await t('eligibility: opted in, active enough, one per email', async () => {
+  await entrant(1, 5); await entrant(2, 2); await entrant(3, 10, false); await entrant(4, 4); await entrant(5, 4, true, 'p4@agency.ca');
+  const r = await call(giveaway, { method: 'GET', url: '/api/admin/giveaway?month=' + prev, headers: { cookie } });
+  assert.deepEqual(r.json.eligible.map(e => e.name).sort(), ['Person1 Tester', 'Person4 Tester']); assert.equal(r.json.eligible[0].display, 'Person1 T.');
+});
+let firstWinner;
+await t('draw: only ended months, once per month, recorded', async () => {
+  assert.equal((await call(giveaway, { body: { op: 'draw', month: cur }, headers: { cookie } })).status, 400);
+  const r = await call(giveaway, { body: { op: 'draw', month: prev }, headers: { cookie } }); assert.equal(r.status, 200); assert.equal(r.json.entries, 2);
+  firstWinner = r.json.draw; assert(['Person1 T.', 'Person4 T.'].includes(firstWinner.display)); assert.equal(r.json.draw.entrant_ids, undefined);
+  assert.equal((await call(giveaway, { body: { op: 'draw', month: prev }, headers: { cookie } })).status, 409);
+});
+await t('void needs a reason, redraw excludes the voided winner', async () => {
+  assert.equal((await call(giveaway, { body: { op: 'status', id: firstWinner.id, status: 'void' }, headers: { cookie } })).status, 400);
+  assert.equal((await call(giveaway, { body: { op: 'status', id: firstWinner.id, status: 'void', reason: 'No reply in 7 days' }, headers: { cookie } })).status, 200);
+  const r = await call(giveaway, { body: { op: 'draw', month: prev }, headers: { cookie } }); assert.equal(r.status, 200); assert.equal(r.json.entries, 1); assert.notEqual(r.json.draw.display, firstWinner.display);
+  const g = await call(giveaway, { method: 'GET', headers: { cookie } }); assert.equal(g.json.draws.length, 2); assert(g.json.draws.some(d => d.status === 'void' && d.void_reason === 'No reply in 7 days'));
+  const again = await call(giveaway, { body: { op: 'draw', month: prev }, headers: { cookie } }); assert.equal(again.status, 409);
+});
+await t('erasing a winner keeps the draw record but removes their name', async () => {
+  const d = (await pool.query("select * from og_draws where status <> 'void'")).rows[0];
+  await call(privacy, { body: { op: 'erase', leadId: +d.lead_id }, headers: { cookie } });
+  const after = (await pool.query('select * from og_draws where id=$1', [d.id])).rows[0]; assert.equal(after.winner_name, 'Removed on request'); assert.equal(after.lead_id, null);
+});
+
 globalThis.fetch = realFetch;
 
 await pool.end(); console.log(n + ' passed');

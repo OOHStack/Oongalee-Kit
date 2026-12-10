@@ -344,11 +344,13 @@ p,h1,h2,h3{margin:0}button,input,select{font:inherit;color:inherit}:focus-visibl
 @media (max-width:899px),(orientation:portrait){.plw{grid-template-columns:1fr}.plscs{grid-template-columns:1fr}.plrec{grid-template-columns:1fr}.plg,.plg.c3,.placts2{grid-template-columns:1fr}.plg.c4,.plg.c5{grid-template-columns:1fr 1fr}.plov{position:fixed;padding:1em}}
 
 /* analytics notice and sign-up */
-.ogn{position:fixed;left:14px;bottom:8px;z-index:60;font:12px/1.3 Poppins,system-ui,sans-serif;color:#9C8AAE}.ogn a,.ogn button{color:#C7A6EF;font:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
+.ogn{position:fixed;left:14px;bottom:7px;z-index:60;font:12px/1.3 Poppins,system-ui,sans-serif;color:#9C8AAE;display:flex;align-items:center;gap:10px}.ogn[hidden]{display:none}.ogn a{color:#C7A6EF;text-decoration:underline}
+.ogfab{display:inline-flex;align-items:center;gap:7px;font:600 12.5px/1 Poppins,system-ui,sans-serif;color:#fff;background:#70359B;border:1px solid #9B6BC7;border-radius:99px;padding:7px 14px 7px 11px;cursor:pointer;box-shadow:0 4px 16px rgba(112,53,155,.45);transition:background .2s,transform .2s}.ogfab:hover{background:#7F44AD;transform:translateY(-1px)}.ogfab:focus-visible{outline:2px solid #C7A6EF;outline-offset:2px}.ogfab svg{width:16px;height:16px;flex:none}.ogfab[hidden]{display:none}
+.ogfab.gw{background:linear-gradient(135deg,#70359B,#9B4FC9);animation:ogpulse 2.6s ease-out 1.5s 3}@keyframes ogpulse{0%{box-shadow:0 0 0 0 rgba(199,166,239,.7)}70%{box-shadow:0 0 0 12px rgba(199,166,239,0)}100%{box-shadow:0 0 0 0 rgba(199,166,239,0)}}@media (prefers-reduced-motion:reduce){.ogfab.gw{animation:none}}
 .ogr{color-scheme:light;position:fixed;right:18px;bottom:70px;z-index:70;width:min(430px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;background:#fff;color:#271A35;border-radius:16px;padding:20px 22px 16px;box-shadow:0 24px 60px rgba(0,0,0,.38);font:14px/1.4 Poppins,system-ui,sans-serif}
 .ogr[hidden]{display:none}.ogx{position:absolute;top:10px;right:12px;width:30px;height:30px;border-radius:50%;border:0;background:#F4EFF7;font-size:20px;cursor:pointer;color:#271A35}
 .ogk{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#70359B}.ogr h3{font-size:21px;font-weight:700;margin:4px 0 8px}
-.ogb{margin:0 0 10px;padding-left:18px;font-size:13px;color:#3B2C49}.ogb li{margin:3px 0}.ogdraw{background:#F6DFA8;color:#5E3B00;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:600;margin-bottom:10px}.ogdraw a{color:inherit}
+.ogb{margin:0 0 10px;padding-left:18px;font-size:13px;color:#3B2C49}.ogb li{margin:3px 0}.ogdraw{display:flex;gap:10px;align-items:flex-start;background:#F6DFA8;color:#5E3B00;border-radius:12px;padding:10px 12px;font-size:13px;margin:2px 0 12px}.ogdraw[hidden]{display:none}.ogdraw svg{width:22px;height:22px;flex:none;margin-top:1px}.ogdraw b{display:block;font-size:14px}.ogdraw small{display:block;font-size:11.5px;margin-top:3px;opacity:.85}.ogdraw a{color:inherit}
 .ogf2{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-bottom:8px}.ogr label{display:block;font-size:12px;font-weight:600;color:#3B2C49}.ogr label i{font-weight:400;font-style:normal;color:#8E7BA3}
 .ogr input:not([type=checkbox]){display:block;width:100%;margin-top:3px;min-height:36px;border:1px solid #D6C9DF;border-radius:8px;padding:0 9px;font:inherit;font-size:14px;color:#271A35;background:#fff}
 .ogr input:focus-visible,.ogr button:focus-visible{outline:2px solid #70359B;outline-offset:1px}
@@ -356,7 +358,7 @@ p,h1,h2,h3{margin:0}button,input,select{font:inherit;color:inherit}:focus-visibl
 .oghp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}
 .oga{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}.oga button{font:inherit;font-weight:600;border-radius:99px;padding:8px 16px;cursor:pointer;border:1px solid #D6C9DF;background:#fff;color:#271A35}.oga .ogp{background:#70359B;border-color:#70359B;color:#fff}
 #ogMsg{font-size:12.5px;color:#8C1F1F}.ogs{font-size:11.5px;color:#63516F;margin-top:10px}.ogs a{color:#70359B}.ogok{font-size:15px;font-weight:600;padding:10px 0}
-@media (max-width:520px){.ogf2{grid-template-columns:1fr}.ogr{right:12px;bottom:60px}.ogn{font-size:11px}}
+@media (max-width:520px){.ogf2{grid-template-columns:1fr}.ogr{right:12px;bottom:60px}.ogn{font-size:11px;bottom:10px}.ogn .ogt{display:none}}
 .page[hidden]{display:none!important}
 .xol{display:flex;flex-direction:column;align-items:center;gap:.9em}.xol .xostep{align-self:stretch;text-align:center}
 .xostep{font-size:1.1em;font-weight:600;color:var(--acc);min-height:1.4em;padding-left:.1em}.xostep::before{content:"";display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--acc);margin-right:.55em;vertical-align:.1em;animation:xpulse 1.4s infinite}
@@ -1999,25 +2001,25 @@ window.__og={PATH_MODE,pages,cur,idFromURL,esc,planner:()=>plLast,version:OGV?OG
 }
 </script>
 <!-- usage analytics + optional sign-up: active only on the hosted site (per-slide paths), never in the offline copy or the Claude viewer -->
-<div class="ogn" id="ogNotice" hidden>This deck measures how it&#8217;s used, to improve it. <a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <button type="button" id="ogRegOpen">Register</button></div>
+<div class="ogn" id="ogNotice" hidden><button type="button" class="ogfab" id="ogRegOpen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span id="ogFabL">Register for updates</span></button><span class="ogt">This deck measures how it&#8217;s used, to improve it.</span> <a href="/privacy" target="_blank" rel="noopener">Privacy</a></div>
 <div class="ogr" id="ogReg" role="dialog" aria-modal="false" aria-labelledby="ogRegT" hidden>
  <button type="button" class="ogx" id="ogRegX" aria-label="Close">×</button>
  <p class="ogk">For agency planners</p><h3 id="ogRegT">Get more from this deck</h3>
+ <div class="ogdraw" id="ogDraw" hidden></div>
  <ul class="ogb"><li>Your planner scenarios turned into a tailored proposal by the Oongalee team</li><li>Current rates and availability for your client&#8217;s markets</li><li>Updates when new markets and options launch</li></ul>
- <p class="ogdraw" id="ogDraw" hidden></p>
  <form id="ogForm" novalidate>
   <div class="ogf2"><label>Name<input name="name" autocomplete="name" required maxlength="80"></label><label>Work email<input name="email" type="email" autocomplete="email" required maxlength="160"></label></div>
   <div class="ogf2"><label>Company<input name="company" autocomplete="organization" required maxlength="120"></label><label>Client or brand <i>(optional)</i><input name="client" maxlength="120"></label></div>
   <label class="ogc"><input type="checkbox" name="consent"> Oongalee may contact me about this deck and my plan.</label>
-  <label class="ogc" id="ogDrawC" hidden><input type="checkbox" name="draw"> <span id="ogDrawL">Enter me in the monthly draw.</span></label>
+  <label class="ogc" id="ogDrawC" hidden><input type="checkbox" name="draw"> <span id="ogDrawL">Enter me in the monthly giveaway.</span></label>
   <input class="oghp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
   <div class="oga"><button type="submit" class="ogp">Register</button><button type="button" id="ogLater">Not now</button><span id="ogMsg" role="status"></span></div>
   <p class="ogs">We use these details only for this deck and follow-up you agree to. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
  </form>
 </div>
 <script>
-/* Edit here: monthly draw. Keep disabled until official contest rules are published at rulesUrl. */
-window.OG_CONFIG={draw:{enabled:false,prize:'$100 gift card',rulesUrl:'/contest-rules'},endpoint:'/api/collect',register:'/api/register'};
+/* The monthly giveaway is switched on and configured in the admin (Giveaway tab); it arrives in OG_DATA.giveaway. */
+window.OG_CONFIG={endpoint:'/api/collect',register:'/api/register'};
 (()=>{
  const G=window.__og;if(!G||!G.PATH_MODE)return;const {pages,cur,idFromURL,esc}=G;
  const C=window.OG_CONFIG,LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}},SS=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch(e){return null}};
@@ -2073,11 +2075,13 @@ window.OG_CONFIG={draw:{enabled:false,prize:'$100 gift card',rulesUrl:'/contest-
  setTimeout(()=>{try{onSlide(cur())}catch(e){}},1500);
  /* notice + optional sign-up */
  const N=document.getElementById('ogNotice'),R=document.getElementById('ogReg'),F=document.getElementById('ogForm'),M=document.getElementById('ogMsg');N.hidden=false;
- if(C.draw&&C.draw.enabled){const d=document.getElementById('ogDraw');d.hidden=false;d.innerHTML='Each month, one registered planner wins a '+C.draw.prize+'. No purchase necessary. <a href="'+C.draw.rulesUrl+'" target="_blank" rel="noopener">Contest rules</a>';document.getElementById('ogDrawC').hidden=false}
- const reg=LS('og_reg');if(reg==='done')document.getElementById('ogRegOpen').textContent='Registered';
- const openReg=src=>{if(!R.hidden)return;R.hidden=false;track('register_view',{s:sid2(curI),v:src});setTimeout(()=>F.name.focus(),50)};
- const closeReg=why=>{R.hidden=true;track('register_dismiss',{s:sid2(curI),v:why});if(LS('og_reg')!=='done')LS('og_reg','later:'+Date.now())};
- document.getElementById('ogRegOpen').onclick=()=>{if(LS('og_reg')==='done')return;openReg('notice')};
+ const GW=(window.OG_DATA&&window.OG_DATA.giveaway)||null,FAB=document.getElementById('ogRegOpen');
+ if(GW){const d=document.getElementById('ogDraw'),mm=+GW.minMinutes||0;d.hidden=false;d.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span><b>Win a '+esc(GW.prize)+' every month</b>Each month one active planner wins. Register, tick the giveaway box'+(mm?', and use the deck for '+mm+'+ minutes in a month to be in that month&#8217;s draw':' and you&#8217;re in every monthly draw')+'.<small>No purchase necessary. <a href="'+esc(GW.rulesUrl)+'" target="_blank" rel="noopener">Rules</a></small></span>';
+  document.getElementById('ogDrawC').hidden=false;document.getElementById('ogFabL').textContent='Win a '+GW.prize;FAB.classList.add('gw');document.getElementById('ogRegT').textContent='Get more from this deck, and a shot at a monthly prize'}
+ const reg=LS('og_reg');const fab=()=>{FAB.hidden=LS('og_reg')==='done'||!R.hidden};fab();
+ const openReg=src=>{if(!R.hidden)return;R.hidden=false;fab();track('register_view',{s:sid2(curI),v:src});setTimeout(()=>F.name.focus(),50)};
+ const closeReg=why=>{R.hidden=true;fab();track('register_dismiss',{s:sid2(curI),v:why});if(LS('og_reg')!=='done')LS('og_reg','later:'+Date.now())};
+ FAB.onclick=()=>{if(LS('og_reg')==='done')return;openReg(GW?'giveaway_button':'button')};
  document.getElementById('ogRegX').onclick=()=>closeReg('close');document.getElementById('ogLater').onclick=()=>closeReg('later');
  R.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeReg('escape')});
  /* offer once the visitor is engaged: after three slides or 40 seconds; not again for 3 days after "Not now" */
@@ -2088,7 +2092,7 @@ window.OG_CONFIG={draw:{enabled:false,prize:'$100 gift card',rulesUrl:'/contest-
   M.textContent='Saving…';try{const r=await fetch(C.register,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json().catch(()=>({}));
    if(!r.ok||!j.ok){M.textContent=j.error||'Could not save. Please try again.';return}
    LS('og_reg','done');track('lead_registered',{s:sid2(curI),d:{consent:b.consent,draw:b.draw,client:!!b.client}});flush();
-   R.querySelector('form').innerHTML='<p class="ogok">Thanks, '+esc(b.name.split(' ')[0])+'. The Oongalee team will follow up'+(b.consent?'':' only if you ask them to')+'.</p>';document.getElementById('ogRegOpen').textContent='Registered';setTimeout(()=>{R.hidden=true},3500)}catch(err){M.textContent='Could not save. Please try again.'}});
+   R.querySelector('form').innerHTML='<p class="ogok">Thanks, '+esc(b.name.split(' ')[0])+'. The Oongalee team will follow up'+(b.consent?'':' only if you ask them to')+'.'+(GW&&b.draw?' You&#8217;re entered in the monthly giveaway: use the deck for '+(+GW.minMinutes||0)+'+ minutes in a month to be in that month&#8217;s draw.':'')+'</p>';fab();setTimeout(()=>{R.hidden=true;fab()},GW&&b.draw?6000:3500)}catch(err){M.textContent='Could not save. Please try again.'}});
 })();
 </script>
 
