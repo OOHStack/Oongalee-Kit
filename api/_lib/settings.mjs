@@ -33,10 +33,10 @@ export function cleanVersion(b = {}) {
   }
   return {
     slug: String(b.slug || '').toLowerCase(), agency: String(b.agency || '').trim().slice(0, 80), agency_short: String(b.agency_short || '').trim().slice(0, 40) || null,
-    client: String(b.client || '').trim().slice(0, 80) || null, category: String(b.category || '').trim().slice(0, 20) || null, enabled: b.enabled !== false,
+    client: (c.kind === 'direct' ? '' : String(b.client || '').trim().slice(0, 80)) || null, category: String(b.category || '').trim().slice(0, 20) || null, enabled: b.enabled !== false,
     config: { hidden: (Array.isArray(c.hidden) ? c.hidden : []).filter(x => SLIDE_IDS.includes(x) && x !== 'cover'), ratecard: c.ratecard ? { cpm: pos(c.ratecard.cpm), weeklyRate: pos(c.ratecard.weeklyRate) } : {}, creatives,
       budget: pos(c.budget), notes: c.notes ? String(c.notes).slice(0, 500) : null,
-      expires: /^\d{4}-\d{2}-\d{2}$/.test(c.expires || '') ? c.expires : null, hideRates: !!c.hideRates }
+      expires: /^\d{4}-\d{2}-\d{2}$/.test(c.expires || '') ? c.expires : null, hideRates: !!c.hideRates, kind: c.kind === 'direct' ? 'direct' : 'agency' }
   };
 }
 

@@ -18,7 +18,7 @@ export default async function handler(req, res) {
   let b; try { b = await readJson(req, 64 * 1024); } catch { return send(res, 400, { ok: false }); }
   const v = cleanVersion(b);
   if (!validSlug(v.slug)) return send(res, 400, { ok: false, error: 'Use 1 to 40 lowercase letters, numbers or hyphens, not a slide name or reserved word.' });
-  if (!v.agency) return send(res, 400, { ok: false, error: 'Enter the agency name.' });
+  if (!v.agency) return send(res, 400, { ok: false, error: 'Enter the account name: the agency, or the brand if they buy direct.' });
   if (b.originalSlug && b.originalSlug !== v.slug) {
     const clash = await pool.query('select 1 from og_versions where slug=$1', [v.slug]);
     if (clash.rows.length) return send(res, 409, { ok: false, error: 'That link name is already used.' });

@@ -203,6 +203,17 @@ await t('erasing a winner keeps the draw record but removes their name', async (
   const after = (await pool.query('select * from og_draws where id=$1', [d.id])).rows[0]; assert.equal(after.winner_name, 'Removed on request'); assert.equal(after.lead_id, null);
 });
 
+await t('general deck speaks to agencies and brands; direct-client version names the brand', async () => {
+  let r = await call(render, { method: 'GET', url: '/api/render' });
+  assert(r.body.includes('Prepared for agencies and brands')); assert(!/Talon/.test(r.body.replace(/Talon's|talon/gi, '')) || !r.body.includes('Prepared for Talon'));
+  assert(r.body.includes('<input name="agency" value=""')); assert(!r.body.includes('Agency planning and buying guide'));
+  r = await call(versions, { body: { isNew: true, slug: 'uber', agency: 'Uber Canada', agency_short: 'Uber', client: 'ignored', config: { kind: 'direct' } }, headers: { cookie } }); assert.equal(r.status, 200);
+  r = await call(render, { method: 'GET', url: '/api/render?v=uber' });
+  assert(r.body.includes('<p class="kick">Prepared for Uber Canada</p>')); assert(r.body.includes('<input name="client" required value="Uber Canada">')); assert(r.body.includes('<input name="agency" value=""'));
+  const d = JSON.parse(r.body.match(/window\.OG_DATA=(.*?);<\/script>/)[1]); assert.equal(d.version.kind, 'direct'); assert.equal(d.version.client, 'Uber Canada');
+  r = await call(render, { method: 'GET', url: '/api/render?v=talon' }); assert(r.body.includes('<input name="agency" value="Talon Canada"'));
+});
+
 globalThis.fetch = realFetch;
 
 await pool.end(); console.log(n + ' passed');

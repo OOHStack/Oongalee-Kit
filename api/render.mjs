@@ -1,4 +1,4 @@
-/* Serves the deck with live data: inventory, rate card and (for /:version/...) the agency- and client-specific version. */
+/* Serves the deck with live data: inventory, rate card and (for /:version/...) the account-specific version: an agency (with an optional client) or a brand buying direct. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { db } from './_lib/db.mjs';
@@ -8,24 +8,32 @@ import { giveawaySettings, rulesPage, DEFAULTS as GDEF } from './_lib/giveaway.m
 let TPL = null;
 const tpl = () => TPL || (TPL = fs.readFileSync(path.join(process.cwd(), 'deck.html'), 'utf8'));
 const safe = s => String(s || '').replace(/['`]/g, '’').replace(/[<>"\\$]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
-/* exact phrases in the template that name the agency */
+/* exact phrases in the template that name the account (an agency, or a brand buying direct) */
 function swaps(v) {
+  const common = [['<input name="agency" value="Talon Canada"', '<input name="agency" value=""']];
   if (!v) return [
-    ['<p class="kick">Prepared for Talon Canada</p>', '<p class="kick">Prepared for agency planners</p>'],
-    ['Oongalee × Talon Canada · Agency planning and buying guide', 'Oongalee · Agency planning and buying guide'],
-    ['Oongalee × Talon Canada', 'Oongalee agency planning guide'],
-    ['Part four · Built for Talon', 'Part four · Built for your clients'], ['Built for Talon', 'Built for your clients'],
-    ['Talon account planning', 'Account planning'], ["Advertisers from Talon's published credits. Concepts for discussion.", 'Concepts for discussion.'],
-    ['name="agency" value="Talon Canada"', 'name="agency" value=""'], ['<title>Oongalee Planner</title>', '<title>Oongalee · Agency planning and buying guide</title>']];
-  const A = safe(v.agency), S = safe(v.agencyShort || v.agency), C = safe(v.client);
-  const talon = /^talon/i.test(S);
+    ['<p class="kick">Prepared for Talon Canada</p>', '<p class="kick">Prepared for agencies and brands</p>'],
+    ['Oongalee × Talon Canada · Planning and buying guide', 'Oongalee · Planning and buying guide for agencies and brands'],
+    ['Oongalee × Talon Canada', 'Oongalee planning and buying guide'],
+    ['Part four · Built for Talon', 'Part four · Built for your brands'], ['Built for Talon', 'Built for your brands'],
+    ['Talon account planning', 'Brief ideas'], ["Advertisers from Talon's published credits. Concepts for discussion.", 'Concepts for discussion.'],
+    ...common, ['<title>Oongalee Planner</title>', '<title>Oongalee · Planning and buying guide</title>']];
+  const A = safe(v.agency), S = safe(v.agencyShort || v.agency), C = safe(v.client), direct = v.kind === 'direct';
+  const talon = !direct && /^talon/i.test(S);
+  if (direct) return [
+    ['<p class="kick">Prepared for Talon Canada</p>', `<p class="kick">Prepared for ${A}</p>`],
+    ['Oongalee × Talon Canada', 'Oongalee × ' + A],
+    ['Part four · Built for Talon', 'Part four · Built for ' + S], ['Built for Talon', 'Built for ' + S],
+    ['Talon account planning', S + ' planning'], ["Advertisers from Talon's published credits. Concepts for discussion.", 'Concepts for discussion.'],
+    ...common, ['<input name="client" required>', `<input name="client" required value="${A}">`], ['<title>Oongalee Planner</title>', `<title>Oongalee × ${A}</title>`]];
   return [
     ['<p class="kick">Prepared for Talon Canada</p>', `<p class="kick">Prepared for ${A}${C ? ' · ' + C : ''}</p>`],
     ['Oongalee × Talon Canada', 'Oongalee × ' + A],
     ['Part four · Built for Talon', 'Part four · Built for ' + S], ['Built for Talon', 'Built for ' + S],
     ['Talon account planning', S + ' account planning'],
     ["Advertisers from Talon's published credits. Concepts for discussion.", talon ? "Advertisers from Talon's published credits. Concepts for discussion." : 'Concepts for discussion.'],
-    ['name="agency" value="Talon Canada"', `name="agency" value="${A}"`], ['<title>Oongalee Planner</title>', `<title>Oongalee × ${A}</title>`]];
+    ['<input name="agency" value="Talon Canada"', `<input name="agency" value="${A}"`], ...(C ? [['<input name="client" required>', `<input name="client" required value="${C}">`]] : []),
+    ['<title>Oongalee Planner</title>', `<title>Oongalee × ${A}</title>`]];
 }
 const page404 = (expired) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Link not active · Oongalee</title>
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#271A35;color:#fff;font:16px/1.5 system-ui,sans-serif;padding:24px}div{max-width:420px;text-align:center}img{height:40px;margin-bottom:18px}a{color:#C7A6EF}</style></head>
@@ -60,7 +68,8 @@ export default async function handler(req, res) {
         if (!r) { res.statusCode = 404; res.setHeader('Cache-Control', 'no-store'); return res.end(page404()); }
         const c = r.config || {};
         if (isExpired(c)) { res.statusCode = 410; res.setHeader('Cache-Control', 'no-store'); return res.end(page404(true)); }
-        data.version = { slug: r.slug, agency: r.agency, agencyShort: r.agency_short || r.agency, client: r.client, category: r.category, creatives: c.creatives || {}, hidden: c.hidden || [], budget: c.budget || null };
+        const direct = c.kind === 'direct';
+        data.version = { slug: r.slug, kind: direct ? 'direct' : 'agency', agency: r.agency, agencyShort: r.agency_short || r.agency, client: direct ? r.agency : r.client, category: r.category, creatives: c.creatives || {}, hidden: c.hidden || [], budget: c.budget || null };
         data.base = '/' + r.slug;
         const o = c.ratecard || {};
         if (c.hideRates) data.ratecard = data.ratecard ? { thresholds: data.ratecard.thresholds || {}, hidden: true } : null;

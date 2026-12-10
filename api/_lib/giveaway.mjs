@@ -28,9 +28,9 @@ export function rulesPage(g) {
   const ready = g.enabled && g.sponsor && g.contact;
   const body = ready ? `
 <p class="k">Official rules</p><h1>Oongalee monthly giveaway</h1>
-<p><b>No purchase necessary.</b> Each month, one ${h(g.prize)} is awarded to a randomly selected active planner who registered through the Oongalee agency deck.</p>
+<p><b>No purchase necessary.</b> Each month, one ${h(g.prize)} is awarded to a randomly selected active user who registered through the Oongalee planning and buying deck.</p>
 <h2>Sponsor</h2><p>${h(g.sponsor)} (the “Sponsor”). Questions: <a href="mailto:${h(g.contact)}">${h(g.contact)}</a>.</p>
-<h2>Who can enter</h2><p>Legal residents of ${h(g.region)} who have reached the age of majority in their province or territory and work in advertising, media or marketing. Employees of the Sponsor, its partners, and anyone involved in running the giveaway, and members of their households, cannot win.</p>
+<h2>Who can enter</h2><p>Legal residents of ${h(g.region)} who have reached the age of majority in their province or territory and work in advertising, media or marketing, at an agency or an advertiser. Employees of the Sponsor, its partners, and anyone involved in running the giveaway, and members of their households, cannot win.</p>
 <p>Some employers limit the gifts their staff may accept. By entering, you confirm that accepting the prize is allowed by your employer’s policies. If it is not, you may decline the prize.</p>
 <h2>How to enter</h2><p>Register through the deck’s sign-up form and tick the box to enter the monthly giveaway. Entering is free and is separate from agreeing to be contacted. Each person can hold one entry per month, whatever the number of devices or sign-ups.</p>
 <h2>Who is eligible in a month</h2><p>To be in a month’s draw you must be registered and entered, and have used the deck for at least ${h(g.minMinutes)} minute${+g.minMinutes === 1 ? '' : 's'} in total during that calendar month (Toronto time), as measured by the deck.${+g.excludeWinnersMonths ? ` A person who has won cannot win again for ${h(g.excludeWinnersMonths)} months.` : ''}</p>
