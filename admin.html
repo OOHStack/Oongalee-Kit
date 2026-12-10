@@ -476,12 +476,12 @@ function renderP(){const m=$('#pV'),P=PD.people,f=m.dataset;const tags=[...new S
   <div id="pAddF"></div><div id="pMergeF"></div><div id="pT2" style="margin-top:10px"></div></section></div>`;
  const rows=()=>{const q=($('#pQ').value||'').toLowerCase().trim();let L=P.filter(p=>(!f.k||p.kind===f.k)&&(!f.t||(p.tags||[]).includes(f.t))&&(!q||[p.name,p.company,p.title,...(p.emails||[]),...(p.tags||[]),...(p.clients||[])].join(' ').toLowerCase().includes(q)));
   const o=f.o||'active';L=L.slice().sort((a,b)=>o==='name'?String(a.name||a.email||'').localeCompare(String(b.name||b.email||'')):o==='new'?new Date(b.created_at)-new Date(a.created_at):new Date(b.last_active||b.updated_at)-new Date(a.last_active||a.updated_at));return L};
- const draw=()=>{const L=rows();$('#pT2').innerHTML=L.length?`<div class="scroll" style="max-height:640px"><table><thead><tr><th></th><th>Name</th><th>Works at</th><th>Clients</th><th class="n">Visits</th><th>Last active</th><th>Source</th></tr></thead><tbody>${L.map((p,i)=>`<tr class="cl" data-i="${i}">
+ const draw=()=>{const L=rows();$('#pT2').innerHTML=L.length?`<div class="scroll" style="max-height:640px"><table><thead><tr><th></th><th>Name</th><th>Works at</th><th>Clients</th><th class="n">Visits</th><th class="n">Came back</th><th>Last active</th><th>Source</th></tr></thead><tbody>${L.map((p,i)=>`<tr class="cl" data-i="${i}">
    <td><input type="checkbox" data-sel="${p.id}"${PSEL.has(+p.id)?' checked':''} aria-label="Select ${esc(p.name||p.email||'person')}"></td>
    <td><b>${esc(p.name||'No name')}</b>${p.email?`<br><span class="note">${esc(p.email)}</span>`:''}${(p.tags||[]).length?`<br>${p.tags.map(t=>`<span class="tg2">${esc(t)}</span>`).join('')}`:''}</td>
    <td>${esc(p.company||'')}${p.title?`<br><span class="note">${esc(p.title)}</span>`:''}${p.kind?`<br><span class="note">${esc(KND[p.kind]||'')}</span>`:''}</td>
    <td>${(p.clients||[]).length?p.clients.slice(0,4).map(c=>esc(c)).join(', ')+(p.clients.length>4?` <span class="note">+${p.clients.length-4}</span>`:''):'<span class="note">—</span>'}</td>
-   <td class="n">${nf(p.visits)}${p.return_visits?`<br><span class="tag y">${nf(p.return_visits)} back</span>`:''}</td>
+   <td class="n">${nf(p.visits)}</td><td class="n">${p.return_visits?`<span class="tag y">${nf(p.return_visits)}×</span>`:'<span class="note">—</span>'}</td>
    <td>${p.last_active?ago(p.last_active):'<span class="note">never</span>'}</td>
    <td class="note">${[p.signups?'signed up':'',p.links?'link':'',p.questions?`${p.questions} question${p.questions===1?'':'s'}${p.open_q?' (open)':''}`:'',p.notes?`${p.notes} note${p.notes===1?'':'s'}`:''].filter(Boolean).join(' · ')||'added by hand'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No one matches.</p>';
   $('#pT2').querySelectorAll('tr.cl').forEach(tr=>tr.onclick=e=>{const p=L[+tr.dataset.i];if(e.target.closest('[data-sel]'))return;openPerson(p.id)});
