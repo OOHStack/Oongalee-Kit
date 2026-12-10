@@ -2,21 +2,27 @@
 export const STAGES = ['new', 'contacted', 'meeting', 'proposal', 'won', 'lost', 'nurture'];
 export const KINDS = ['agency', 'direct', 'other'];
 /* find the person for an email, or create one. Until someone edits the person in the admin, the latest details given win; after that they only fill blanks. */
-export async function linkPerson(q, { email, name, company }) {
+export async function linkPerson(q, { email, name, company, client }) {
   const em = email ? String(email).trim().toLowerCase() : null;
   if (em) {
     let r = (await q.query('select person_id from og_person_emails where email=$1', [em])).rows[0];
     if (r) {
       await q.query(`update og_people set name = case when edited then coalesce(nullif(name,''), $2) else coalesce($2, name) end,
         company = case when edited then coalesce(nullif(company,''), $3) else coalesce($3, company) end, updated_at = now() where id=$1`, [r.person_id, name || null, company || null]);
+      if (client) await addClient(q, r.person_id, client);
       return +r.person_id;
     }
-    const id = +(await q.query('insert into og_people (name, email, company) values ($1,$2,$3) returning id', [name || null, em, company || null])).rows[0].id;
+    const id = +(await q.query('insert into og_people (name, email, company, clients) values ($1,$2,$3,$4) returning id', [name || null, em, company || null, client ? [String(client).trim().slice(0, 60)] : []])).rows[0].id;
     const ok = await q.query('insert into og_person_emails (email, person_id) values ($1,$2) on conflict do nothing returning email', [em, id]);
     if (!ok.rowCount) { await q.query('delete from og_people where id=$1', [id]); r = (await q.query('select person_id from og_person_emails where email=$1', [em])).rows[0]; return +r.person_id; }
     return id;
   }
   return +(await q.query('insert into og_people (name, company) values ($1,$2) returning id', [name || null, company || null])).rows[0].id;
+}
+/* a brand someone named at sign-up joins their client list (case-insensitive, no duplicates) */
+export async function addClient(q, pid, client) {
+  const c = String(client || '').trim().slice(0, 60); if (!c) return;
+  await q.query(`update og_people set clients = array_append(clients, $2) where id=$1 and not exists (select 1 from unnest(clients) x where lower(x) = lower($2))`, [pid, c]);
 }
 /* everything tied to one person, from any starting point: a sign-up, a device, a personal link or the person */
 export async function personScope(q, seed) {

@@ -1,4 +1,4 @@
-/* People: a light CRM over everyone who signed up, got a personal link or asked a question, plus anyone added by hand. */
+/* People: a light contact book: who they are, where they work, their clients, notes, and what they did in the deck. */
 import { db } from '../_lib/db.mjs';
 import { send, readJson, isAdmin, sameOrigin, str } from '../_lib/http.mjs';
 import { STAGES, KINDS, PEOPLE_STATS, PEOPLE_SELECT, PEOPLE_JOINS, personScope } from '../_lib/person.mjs';
@@ -11,7 +11,8 @@ const csv = rows => {
   const cell = v => { if (v == null) return ''; let s = v instanceof Date ? v.toISOString() : Array.isArray(v) ? v.join('; ') : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n');
 };
-const fields = b => ({ name: str(b.name, 80), company: str(b.company, 120), title: str(b.title, 80), phone: str(b.phone, 40),
+const listOf = (v, n = 30, max = 20) => { const m = new Map(); for (const t of (Array.isArray(v) ? v : String(v || '').split(',')).map(t => String(t).trim().replace(/\s+/g, ' ').slice(0, n)).filter(Boolean)) if (!m.has(t.toLowerCase())) m.set(t.toLowerCase(), t); return [...m.values()].slice(0, max); };
+const fields = b => ({ name: str(b.name, 80), company: str(b.company, 120), title: str(b.title, 80), phone: str(b.phone, 40), clients: listOf(b.clients, 60, 40),
   kind: KINDS.includes(b.kind) ? b.kind : null, stage: STAGES.includes(b.stage) ? b.stage : 'new', tags: tagsOf(b.tags),
   next_step: str(b.next_step, 200), next_date: /^\d{4}-\d{2}-\d{2}$/.test(b.next_date || '') ? b.next_date : null, owner: str(b.owner, 60) });
 async function list(pool) {
@@ -25,8 +26,8 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     if (u.searchParams.get('export') === 'csv') {
       const rows = (await list(pool)).map(p => ({ name: p.name, email: p.email, other_emails: (p.emails || []).filter(e => e !== p.email), company: p.company, title: p.title, phone: p.phone,
-        type: p.kind, stage: STAGE_LABEL[p.stage] || p.stage, owner: p.owner, tags: p.tags, next_step: p.next_step, next_date: p.next_date, signed_up: p.signed_up,
-        contact_consent: p.consent, visits: p.visits, minutes: Math.round(p.ms / 6e4), last_active: p.last_active, questions: p.questions, notes: p.notes, created: p.created_at }));
+        type: p.kind, clients: p.clients, tags: p.tags, signed_up: p.signed_up, contact_consent: p.consent, visits: p.visits, minutes: Math.round(p.ms / 6e4),
+        last_active: p.last_active, questions: p.questions, notes: p.notes, created: p.created_at }));
       return send(res, 200, csv(rows), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="oongalee-people.csv"' });
     }
     const id = +u.searchParams.get('id') || 0;
@@ -57,8 +58,8 @@ export default async function handler(req, res) {
       if (!f.name && !email) return send(res, 400, { ok: false, error: 'Add at least a name or an email.' });
       if (email && !EMAIL.test(email)) return send(res, 400, { ok: false, error: 'That email looks wrong.' });
       if (email) { const o = await owned(email); if (o) return send(res, 409, { ok: false, error: `${o.name || 'Someone'} already has that email.`, otherId: +o.person_id }); }
-      const p = (await pool.query(`insert into og_people (name, email, company, title, phone, kind, stage, tags, next_step, next_date, owner, edited) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true) returning id`,
-        [f.name, email, f.company, f.title, f.phone, f.kind, f.stage, f.tags, f.next_step, f.next_date, f.owner])).rows[0];
+      const p = (await pool.query(`insert into og_people (name, email, company, title, phone, kind, stage, tags, next_step, next_date, owner, clients, edited) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,true) returning id`,
+        [f.name, email, f.company, f.title, f.phone, f.kind, f.stage, f.tags, f.next_step, f.next_date, f.owner, f.clients])).rows[0];
       if (email) await pool.query('insert into og_person_emails (email, person_id) values ($1,$2)', [email, p.id]);
       await pool.query("insert into og_notes (person_id, kind, body) values ($1,'system','Added by hand')", [p.id]);
       return send(res, 200, { ok: true, id: +p.id });
@@ -67,8 +68,8 @@ export default async function handler(req, res) {
     if (b.op !== 'deleteNote' && b.op !== 'editNote' && !cur) return send(res, 404, { ok: false, error: 'Not found.' });
     if (b.op === 'update') {
       const f = fields(Object.assign({}, cur, b));
-      await pool.query(`update og_people set name=$2, company=$3, title=$4, phone=$5, kind=$6, stage=$7, tags=$8, next_step=$9, next_date=$10, owner=$11, edited=true, updated_at=now() where id=$1`,
-        [id, f.name, f.company, f.title, f.phone, f.kind, f.stage, f.tags, f.next_step, f.next_date, f.owner]);
+      await pool.query(`update og_people set name=$2, company=$3, title=$4, phone=$5, kind=$6, stage=$7, tags=$8, next_step=$9, next_date=$10, owner=$11, clients=$12, edited=true, updated_at=now() where id=$1`,
+        [id, f.name, f.company, f.title, f.phone, f.kind, f.stage, f.tags, f.next_step, f.next_date, f.owner, f.clients]);
       if (f.stage !== cur.stage) await pool.query("insert into og_notes (person_id, kind, body) values ($1,'stage',$2)", [id, `Stage: ${STAGE_LABEL[cur.stage] || cur.stage} → ${STAGE_LABEL[f.stage]}`]);
       return send(res, 200, { ok: true });
     }
@@ -116,9 +117,9 @@ export default async function handler(req, res) {
         for (const t of ['og_leads', 'og_recipients', 'og_questions', 'og_notes', 'og_person_emails']) await c.query(`update ${t} set person_id=$1 where person_id=$2`, [id, from]);
         const pick = (a, z) => (a == null || a === '' ? z : a);
         const keepStage = cur.stage === 'new' ? other.stage : cur.stage;
-        await c.query(`update og_people set name=$2, email=$3, company=$4, title=$5, phone=$6, kind=$7, stage=$8, tags=$9, next_step=$10, next_date=$11, owner=$12, created_at=least(created_at,$13), updated_at=now() where id=$1`,
+        await c.query(`update og_people set name=$2, email=$3, company=$4, title=$5, phone=$6, kind=$7, stage=$8, tags=$9, next_step=$10, next_date=$11, owner=$12, created_at=least(created_at,$13), clients=$14, updated_at=now() where id=$1`,
           [id, pick(cur.name, other.name), pick(cur.email, other.email), pick(cur.company, other.company), pick(cur.title, other.title), pick(cur.phone, other.phone), pick(cur.kind, other.kind), keepStage,
-           tagsOf([...(cur.tags || []), ...(other.tags || [])]), pick(cur.next_step, other.next_step), pick(cur.next_date, other.next_date), pick(cur.owner, other.owner), other.created_at]);
+           tagsOf([...(cur.tags || []), ...(other.tags || [])]), pick(cur.next_step, other.next_step), pick(cur.next_date, other.next_date), pick(cur.owner, other.owner), other.created_at, listOf([...(cur.clients || []), ...(other.clients || [])], 60, 40)]);
         await c.query("insert into og_notes (person_id, kind, body) values ($1,'system',$2)", [id, `Merged with ${other.name || 'a record'}${other.email ? ' (' + other.email + ')' : ''}`]);
         await c.query('delete from og_people where id=$1', [from]);
         await c.query('commit');

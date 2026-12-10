@@ -26,7 +26,7 @@ export default async function handler(req, res) {
         consent_text = excluded.consent_text, consent_at = case when excluded.consent_contact then coalesce(og_leads.consent_at, now()) end, notice = excluded.notice
       returning id, (xmax = 0) as inserted`, [b.vid, ID.test(b.sid || '') ? b.sid : null, name, email.toLowerCase(), company, client, consent, !!b.draw, str(b.ref, 80), ctext, NOTICE]);
     const row = r.rows[0];
-    const pid = await linkPerson(pool, { email, name, company });
+    const pid = await linkPerson(pool, { email, name, company, client });
     await pool.query('update og_leads set person_id=$1 where id=$2', [pid, row.id]);
     await logPrivacy(pool, consent ? 'consent_given' : 'registered_no_consent', hashEmail(email), JSON.stringify({ lead: row.id, notice: NOTICE, text: ctext })).catch(() => {});
     if (row.inserted) {

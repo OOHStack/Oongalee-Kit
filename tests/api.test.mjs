@@ -316,7 +316,7 @@ await t('people: emails and merge', async () => {
   /* a new sign-up with a merged email lands on the merged person */
   await call(register, { body: { vid: 'v-crm000003', name: 'Alex Moreau', email: 'alex@agency.ca', company: 'Agency One' } });
   assert.equal((await pool.query("select person_id from og_leads where vid='v-crm000003'")).rows[0].person_id, String(manual));
-  const csvr = await call(people, { method: 'GET', url: '/api/admin/people?export=csv', headers: { cookie } }); assert(/Morgan Bell/.test(csvr.body) && /Meeting booked/.test(csvr.body));
+  const csvr = await call(people, { method: 'GET', url: '/api/admin/people?export=csv', headers: { cookie } }); assert(/Morgan Bell/.test(csvr.body));
 });
 await t('people: deleting a person removes everything tied to them', async () => {
   const r = await call(privacy, { body: { op: 'erase', personId: manual }, headers: { cookie } }); assert.equal(r.status, 200); assert.equal(r.json.erased.people, 1); assert.equal(r.json.erased.leads, 3);
@@ -332,6 +332,31 @@ await t('people: backfill links records made before people existed', async () =>
   const ids = (await pool.query("select distinct person_id from og_leads where vid like 'v-old-lead%' union select person_id from og_recipients where token='ol-abc123'")).rows; assert.equal(ids.length, 1);
   assert((await pool.query("select person_id from og_recipients where token='nn-abc123'")).rows[0].person_id);
   assert.equal((await pool.query("select count(*)::int n from og_people where name='Old Lead'")).rows[0].n, 1, 'running twice creates no duplicates');
+});
+
+await t('people: clients fill from sign-ups, edit and merge as lists', async () => {
+  await call(register, { body: { vid: 'v-cli000001', name: 'Rae Kim', email: 'rae@agency.ca', company: 'Agency Two', client: 'Uber' } });
+  await call(register, { body: { vid: 'v-cli000002', name: 'Rae Kim', email: 'rae@agency.ca', company: 'Agency Two', client: 'uber ' } });
+  await call(register, { body: { vid: 'v-cli000003', name: 'Rae Kim', email: 'rae@agency.ca', company: 'Agency Two', client: 'Canadian Tire' } });
+  const pid = +(await pool.query("select person_id from og_person_emails where email='rae@agency.ca'")).rows[0].person_id;
+  let d = (await call(people, { method: 'GET', url: '/api/admin/people?id=' + pid, headers: { cookie } })).json; assert.deepEqual(d.person.clients, ['Uber', 'Canadian Tire']);
+  await call(people, { body: { op: 'update', id: pid, clients: 'Uber, Canadian Tire, Rogers, rogers' }, headers: { cookie } });
+  d = (await call(people, { method: 'GET', url: '/api/admin/people?id=' + pid, headers: { cookie } })).json; assert.deepEqual(d.person.clients, ['Uber', 'Canadian Tire', 'Rogers']);
+  const o = await call(people, { body: { op: 'create', name: 'Rae K', email: 'rae.kim@gmail.com', clients: 'Rogers, Telus' }, headers: { cookie } });
+  await call(people, { body: { op: 'merge', id: pid, from: o.json.id }, headers: { cookie } });
+  d = (await call(people, { method: 'GET', url: '/api/admin/people?id=' + pid, headers: { cookie } })).json; assert.deepEqual(d.person.clients, ['Uber', 'Canadian Tire', 'Rogers', 'Telus']);
+  const csvr = await call(people, { method: 'GET', url: '/api/admin/people?export=csv', headers: { cookie } }); assert(/Uber; Canadian Tire; Rogers; Telus/.test(csvr.body)); assert(!/stage,/.test(csvr.body.split('\n')[0]));
+});
+
+await t('people: client backfill runs once and never re-adds a removed client', async () => {
+  const { BACKFILL } = await import('../api/_lib/db.mjs');
+  await pool.query("insert into og_leads (vid, name, email, company, client) values ('v-bf-cli001','Bea F','bea@x.ca','X','Uber'), ('v-bf-cli002','Bea F','bea@x.ca','X','uber')");
+  await pool.query(BACKFILL);
+  const pid = +(await pool.query("select person_id from og_person_emails where email='bea@x.ca'")).rows[0].person_id;
+  assert.deepEqual((await pool.query('select clients from og_people where id=$1', [pid])).rows[0].clients, ['Uber']);
+  await call(people, { body: { op: 'update', id: pid, clients: '' }, headers: { cookie } });
+  await pool.query(BACKFILL);
+  assert.deepEqual((await pool.query('select clients from og_people where id=$1', [pid])).rows[0].clients, []);
 });
 
 globalThis.fetch = realFetch;

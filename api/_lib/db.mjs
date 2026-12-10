@@ -73,6 +73,8 @@ alter table og_leads add column if not exists person_id bigint;
 alter table og_recipients add column if not exists person_id bigint;
 alter table og_questions add column if not exists person_id bigint;
 alter table og_people add column if not exists edited boolean not null default false;
+alter table og_people add column if not exists clients text[] not null default '{}';
+alter table og_people add column if not exists clients_seeded boolean not null default false;
 create index if not exists og_leads_person on og_leads(person_id);
 create index if not exists og_recipients_person on og_recipients(person_id);
 insert into og_versions (slug, agency, agency_short) select 'talon', 'Talon Canada', 'Talon' where not exists (select 1 from og_versions);
@@ -88,6 +90,13 @@ insert into og_person_emails (email, person_id) select email, id from ins on con
 update og_leads l set person_id = e.person_id from og_person_emails e where l.person_id is null and lower(l.email) = e.email;
 update og_recipients r set person_id = e.person_id from og_person_emails e where r.person_id is null and lower(r.email) = e.email;
 update og_questions q set person_id = e.person_id from og_person_emails e where q.person_id is null and lower(q.email) = e.email;
+-- once per person: brands named at sign-up seed their client list (later edits are never undone)
+update og_people p set clients = p.clients || coalesce(array(
+    select z.c from (select distinct on (lower(trim(l.client))) trim(l.client) c, l.created_at from og_leads l
+      where l.person_id = p.id and nullif(trim(l.client), '') is not null order by lower(trim(l.client)), l.created_at) z
+    where not exists (select 1 from unnest(p.clients) x where lower(x) = lower(z.c)) order by z.created_at), '{}'),
+  clients_seeded = true
+  where not p.clients_seeded;
 do $$ declare r record; pid bigint; begin
   for r in select token, name, company, created_at from og_recipients where person_id is null and email is null loop
     insert into og_people (name, company, created_at) values (r.name, r.company, r.created_at) returning id into pid;
