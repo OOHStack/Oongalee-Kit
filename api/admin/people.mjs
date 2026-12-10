@@ -2,6 +2,8 @@
 import { db } from '../_lib/db.mjs';
 import { send, readJson, requireAdmin, sameOrigin, str } from '../_lib/http.mjs';
 import { STAGES, KINDS, PEOPLE_STATS, PEOPLE_SELECT, PEOPLE_JOINS, personScope } from '../_lib/person.mjs';
+import { BASES, emailStatus, unsubLink } from '../_lib/consent.mjs';
+import { siteUrl } from '../_lib/alerts.mjs';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i, NOTE_KINDS = ['note', 'call', 'email', 'meeting'];
 const STAGE_LABEL = { new: 'New', contacted: 'Contacted', meeting: 'Meeting booked', proposal: 'Proposal sent', won: 'Won', lost: 'Lost', nurture: 'Nurture' };
 const tagsOf = v => [...new Set((Array.isArray(v) ? v : String(v || '').split(',')).map(t => String(t).trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 30)).filter(Boolean))].slice(0, 12);
@@ -14,9 +16,11 @@ const csv = rows => {
 const listOf = (v, n = 30, max = 20) => { const m = new Map(); for (const t of (Array.isArray(v) ? v : String(v || '').split(',')).map(t => String(t).trim().replace(/\s+/g, ' ').slice(0, n)).filter(Boolean)) if (!m.has(t.toLowerCase())) m.set(t.toLowerCase(), t); return [...m.values()].slice(0, max); };
 const fields = b => ({ name: str(b.name, 80), company: str(b.company, 120), title: str(b.title, 80), phone: str(b.phone, 40), clients: listOf(b.clients, 60, 40),
   kind: KINDS.includes(b.kind) ? b.kind : null, stage: STAGES.includes(b.stage) ? b.stage : 'new', tags: tagsOf(b.tags),
-  next_step: str(b.next_step, 200), next_date: /^\d{4}-\d{2}-\d{2}$/.test(b.next_date || '') ? b.next_date : null, owner: str(b.owner, 60) });
-async function list(pool) {
-  return (await pool.query(`with ${PEOPLE_STATS} select ${PEOPLE_SELECT} from og_people p ${PEOPLE_JOINS} order by coalesce(sa.last_active, p.updated_at) desc limit 3000`)).rows;
+  next_step: str(b.next_step, 200), next_date: /^\d{4}-\d{2}-\d{2}$/.test(b.next_date || '') ? b.next_date : null, owner: str(b.owner, 60),
+  consent_basis: BASES[b.consent_basis] ? b.consent_basis : null, consent_source: str(b.consent_source, 200), consent_date: /^\d{4}-\d{2}-\d{2}$/.test(b.consent_date || '') ? b.consent_date : null });
+async function list(pool, site) {
+  const rows = (await pool.query(`with ${PEOPLE_STATS} select ${PEOPLE_SELECT}, (select max(consent_at) from og_leads where person_id = p.id and consent_contact) consent_at from og_people p ${PEOPLE_JOINS} order by coalesce(sa.last_active, p.updated_at) desc limit 3000`)).rows;
+  return rows.map(p => ({ ...p, email_status: emailStatus(p), unsub: unsubLink(site, p.id) }));
 }
 export default async function handler(req, res) {
   const ADM = await requireAdmin(req);
@@ -26,13 +30,13 @@ export default async function handler(req, res) {
   const u = new URL(req.url, 'http://x');
   if (req.method === 'GET') {
     if (u.searchParams.get('export') === 'csv') {
-      const rows = (await list(pool)).map(p => ({ name: p.name, email: p.email, other_emails: (p.emails || []).filter(e => e !== p.email), company: p.company, title: p.title, phone: p.phone,
+      const rows = (await list(pool, siteUrl(req))).map(p => ({ name: p.name, email: p.email, other_emails: (p.emails || []).filter(e => e !== p.email), company: p.company, title: p.title, phone: p.phone,
         type: p.kind, clients: p.clients, tags: p.tags, signed_up: p.signed_up, contact_consent: p.consent, visits: p.visits, minutes: Math.round(p.ms / 6e4),
-        last_active: p.last_active, questions: p.questions, notes: p.notes, created: p.created_at }));
+        last_active: p.last_active, questions: p.questions, notes: p.notes, email_status: p.email_status.label, can_email: p.email_status.ok ? 'yes' : 'no', consent_basis: BASES[p.consent_basis] || '', consent_source: p.consent_source, consent_date: p.consent_date, unsubscribe_link: p.unsub, created: p.created_at }));
       return send(res, 200, csv(rows), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="oongalee-people.csv"' });
     }
     const id = +u.searchParams.get('id') || 0;
-    if (!id) return send(res, 200, { ok: true, people: await list(pool), stages: STAGES, kinds: KINDS });
+    if (!id) return send(res, 200, { ok: true, people: await list(pool, siteUrl(req)), stages: STAGES, kinds: KINDS, bases: BASES });
     const person = (await pool.query('select * from og_people where id=$1', [id])).rows[0];
     if (!person) return send(res, 404, { ok: false, error: 'Not found. They may have been merged or deleted.' });
     const P = await personScope(pool, { personId: id });
@@ -45,7 +49,8 @@ export default async function handler(req, res) {
       pool.query('select * from og_sessions where (vid = any($1) or ref = any($2)) order by started_at desc limit 100', [P.vids, P.tokens]),
       pool.query(`select e.sid, e.ts, e.name, e.slide, e.label, e.value, e.num from og_events e join og_sessions s on s.sid = e.sid where (s.vid = any($1) or s.ref = any($2)) order by e.ts desc limit 1200`, [P.vids, P.tokens]),
       pool.query('select month, prize, status from og_draws where lead_id = any($1) and not practice order by month desc', [P.leadIds])]);
-    return send(res, 200, { ok: true, person, emails: P.emails.sort((a, b) => (a === person.email ? -1 : b === person.email ? 1 : a.localeCompare(b))), notes: notes.rows, signups: signups.rows,
+    const cons = signups.rows.filter(x => x.consent_contact).sort((a, b) => new Date(b.consent_at) - new Date(a.consent_at))[0];
+    return send(res, 200, { ok: true, email_status: emailStatus({ ...person, consent: !!cons, consent_at: cons && cons.consent_at }), unsub: unsubLink(siteUrl(req), id), bases: BASES, person, emails: P.emails.sort((a, b) => (a === person.email ? -1 : b === person.email ? 1 : a.localeCompare(b))), notes: notes.rows, signups: signups.rows,
       links: links.rows, questions: questions.rows, sessions: sessions.rows, events: events.rows, draws: draws.rows, stages: STAGES, kinds: KINDS });
   }
   if (req.method !== 'POST') return send(res, 405, { ok: false });
@@ -69,8 +74,10 @@ export default async function handler(req, res) {
     if (b.op !== 'deleteNote' && b.op !== 'editNote' && !cur) return send(res, 404, { ok: false, error: 'Not found.' });
     if (b.op === 'update') {
       const f = fields(Object.assign({}, cur, b));
-      await pool.query(`update og_people set name=$2, company=$3, title=$4, phone=$5, kind=$6, stage=$7, tags=$8, next_step=$9, next_date=$10, owner=$11, clients=$12, edited=true, updated_at=now() where id=$1`,
-        [id, f.name, f.company, f.title, f.phone, f.kind, f.stage, f.tags, f.next_step, f.next_date, f.owner, f.clients]);
+      await pool.query(`update og_people set name=$2, company=$3, title=$4, phone=$5, kind=$6, stage=$7, tags=$8, next_step=$9, next_date=$10, owner=$11, clients=$12,
+        consent_basis=$13, consent_source=$14, consent_date=$15, edited=true, updated_at=now() where id=$1`,
+        [id, f.name, f.company, f.title, f.phone, f.kind, f.stage, f.tags, f.next_step, f.next_date, f.owner, f.clients, f.consent_basis, f.consent_source, f.consent_date]);
+      if (b.resubscribe === true && cur.unsubscribed_at) await pool.query('update og_people set unsubscribed_at=null where id=$1', [id]);
       if (f.stage !== cur.stage) await pool.query("insert into og_notes (person_id, kind, body) values ($1,'stage',$2)", [id, `Stage: ${STAGE_LABEL[cur.stage] || cur.stage} → ${STAGE_LABEL[f.stage]}`]);
       return send(res, 200, { ok: true });
     }

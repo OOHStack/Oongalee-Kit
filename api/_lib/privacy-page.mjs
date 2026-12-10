@@ -1,7 +1,7 @@
 /* The privacy notice, with the contact email from the admin settings. */
 const h = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export function privacyPage(contact) {
-  const C = h(contact);
+export function privacyPage(contact, S = {}) {
+  const C = h(contact), who = S.name ? h(S.name) + (S.address ? ', ' + h(S.address) : '') : '';
   const mail = C ? `<a href="mailto:${C}">${C}</a>` : 'the Oongalee team, using “Ask a question” in the deck’s menu';
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
@@ -26,7 +26,9 @@ h1{font-size:34px;line-height:1.15;margin:8px 0 18px}h2{font-size:18px;margin:30
 <h2>Opting out</h2>
 <p>Clearing this site&#8217;s data in your browser resets the identifier. Using the deck through a general link, without registering, keeps your usage anonymous.</p>
 <h2>Contact</h2>
-<p>Questions about this notice: ${mail}.</p>
+<p>Questions about this notice: ${mail}.</p>${who ? `<p>This deck is operated by ${who}.</p>` : ''}
+<h2>Emails from us</h2>
+<p>We email you only with your consent, or where the law allows it because of a business relationship or your published business contact details. Every email includes a link to unsubscribe, and we act on unsubscribes within 10 business days.</p>
 <p style="margin-top:36px"><a href="/">← Back to the deck</a></p>
 </main></body></html>
 `;

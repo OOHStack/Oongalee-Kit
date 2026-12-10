@@ -8,6 +8,7 @@ const collect = (await import('../api/collect.mjs')).default, register = (await 
 const login = (await import('../api/admin/login.mjs')).default, stats = (await import('../api/admin/stats.mjs')).default;
 const timeline = (await import('../api/admin/timeline.mjs')).default, exp = (await import('../api/admin/export.mjs')).default;
 const { getPool } = await import('../api/_lib/db.mjs');
+const unsub = (await import('../api/unsubscribe.mjs')).default, consentLib = await import('../api/_lib/consent.mjs');
 const people = (await import('../api/admin/people.mjs')).default, brief = (await import('../api/brief.mjs')).default, team = (await import('../api/admin/team.mjs')).default, me = (await import('../api/admin/me.mjs')).default;
 const giveaway = (await import('../api/admin/giveaway.mjs')).default, ask = (await import('../api/ask.mjs')).default, questions = (await import('../api/admin/questions.mjs')).default;
 const recipients = (await import('../api/admin/recipients.mjs')).default, privacy = (await import('../api/admin/privacy.mjs')).default;
@@ -402,6 +403,50 @@ await t('team accounts: add, sign in, change password, turn off', async () => {
   assert.equal((await call(stats, { method: 'GET', url: '/api/admin/stats', headers: { cookie: sc } })).status, 401, 'a turned-off account is locked out at once');
   assert.equal((await call(login, { body: { email: 'sam@oongalee.ca', password: 'a-much-longer-password' } })).status, 401);
   assert.equal((await call(stats, { method: 'GET', url: '/api/admin/stats', headers: { cookie } })).status, 200, 'main account still works');
+});
+
+await t('CASL: email status from sign-up consent and recorded implied consent', async () => {
+  const { emailStatus } = consentLib;
+  assert.equal(emailStatus({ consent: true, consent_at: '2026-12-01T00:00:00Z' }).code, 'express');
+  assert.equal(emailStatus({ consent_basis: 'ebr_inquiry', consent_date: '2026-09-01' }, '2026-12-10').label, 'Implied until 2027-03-01');
+  assert.equal(emailStatus({ consent_basis: 'ebr_inquiry', consent_date: '2026-01-01' }, '2026-12-10').code, 'expired');
+  assert.equal(emailStatus({ consent_basis: 'ebr_purchase', consent_date: '2025-06-01' }, '2026-12-10').ok, true);
+  assert.equal(emailStatus({ consent_basis: 'ebr_purchase' }).ok, false);
+  assert.equal(emailStatus({ consent: true, unsubscribed_at: '2026-12-02' }).code, 'unsubscribed');
+});
+await t('CASL: unsubscribe link, confirm step, re-subscribe only with a fresh tick', async () => {
+  await call(register, { body: { vid: 'v-unsub0001', name: 'Una Sub', email: 'una@agency.ca', company: 'Agency Five', consent: true } });
+  const pid = +(await pool.query("select person_id from og_person_emails where email='una@agency.ca'")).rows[0].person_id;
+  const tok = consentLib.unsubToken(pid);
+  assert.equal((await call(unsub, { method: 'GET', url: '/api/unsubscribe?t=' + pid + '.forged' })).status, 404);
+  let r = await call(unsub, { method: 'GET', url: '/api/unsubscribe?t=' + tok }); assert.equal(r.status, 200); assert(/Unsubscribe from/.test(r.body)); assert(/u•••@agency\.ca/.test(r.body));
+  assert.equal((await pool.query('select unsubscribed_at from og_people where id=$1', [pid])).rows[0].unsubscribed_at, null, 'opening the link alone does nothing');
+  r = await call(unsub, { method: 'POST', url: '/api/unsubscribe', body: 't=' + encodeURIComponent(tok) }); assert(/You’re unsubscribed/.test(r.body));
+  assert((await pool.query('select unsubscribed_at from og_people where id=$1', [pid])).rows[0].unsubscribed_at);
+  assert.equal((await pool.query('select count(*)::int n from og_leads where person_id=$1 and consent_contact', [pid])).rows[0].n, 0);
+  assert((await pool.query("select count(*)::int n from og_privacy_log where action='unsubscribed'")).rows[0].n >= 1);
+  const d = (await call(people, { method: 'GET', url: '/api/admin/people?id=' + pid, headers: { cookie } })).json; assert.equal(d.email_status.code, 'unsubscribed'); assert(d.unsub.endsWith('/unsubscribe?t=' + tok));
+  /* no alerts for them now */
+  await call(recipients, { body: { op: 'alerts', webhook: 'https://hooks.slack.com/services/T/B/x', onOpen: true, onLeadReturn: true }, headers: { cookie } });
+  await pool.query("update og_leads set created_at = now() - interval '3 days' where vid='v-unsub0001'");
+  sent.length = 0; await call(collect, { body: { vid: 'v-unsub0001', sid: 's-unsub0002', events: [{ n: 'slide_view', s: 'cover', i: 0 }] } }); assert.equal(sent.length, 0);
+  /* signing up again without ticking keeps them unsubscribed; ticking re-subscribes */
+  await call(register, { body: { vid: 'v-unsub0002', name: 'Una Sub', email: 'una@agency.ca', company: 'Agency Five', consent: false } });
+  assert((await pool.query('select unsubscribed_at from og_people where id=$1', [pid])).rows[0].unsubscribed_at);
+  await call(register, { body: { vid: 'v-unsub0003', name: 'Una Sub', email: 'una@agency.ca', company: 'Agency Five', consent: true, consentText: 'Send me follow-up' } });
+  assert.equal((await pool.query('select unsubscribed_at from og_people where id=$1', [pid])).rows[0].unsubscribed_at, null);
+});
+await t('CASL: recorded basis, mail-merge fields, sender details everywhere', async () => {
+  const c = await call(people, { body: { op: 'create', name: 'Ira Implied', email: 'ira@brand.ca' }, headers: { cookie } });
+  await call(people, { body: { op: 'update', id: c.json.id, consent_basis: 'ebr_inquiry', consent_date: '2026-11-20', consent_source: 'Asked about rates at the upfront' }, headers: { cookie } });
+  const d = (await call(people, { method: 'GET', url: '/api/admin/people?id=' + c.json.id, headers: { cookie } })).json; assert.equal(d.email_status.label, 'Implied until 2027-05-20'); assert.equal(d.person.consent_source, 'Asked about rates at the upfront');
+  await call(recipients, { body: { op: 'create', rows: [{ name: 'Ira Implied', email: 'ira@brand.ca' }] }, headers: { cookie } });
+  const R = (await call(recipients, { method: 'GET', headers: { cookie } })).json.recipients.find(x => x.email === 'ira@brand.ca'); assert.equal(R.email_status.ok, true); assert(/\/unsubscribe\?t=\d+\./.test(R.unsub));
+  const csvr = await call(people, { method: 'GET', url: '/api/admin/people?export=csv', headers: { cookie } }); assert(/can_email/.test(csvr.body.split('\n')[0]) && /unsubscribe_link/.test(csvr.body.split('\n')[0]));
+  await call(questions, { body: { op: 'sender', name: 'Example Media Inc.', address: '1 Front St W, Toronto, ON' }, headers: { cookie } });
+  let r = await call(render, { method: 'GET', url: '/api/render' }); assert.equal(JSON.parse(r.body.match(/window\.OG_DATA=(.*?);<\/script>/)[1]).sender.name, 'Example Media Inc.');
+  r = await call(render, { method: 'GET', url: '/api/render?page=privacy' }); assert(/operated by Example Media Inc\., 1 Front St W/.test(r.body)); assert(/unsubscribe/.test(r.body));
+  r = await call(unsub, { method: 'GET', url: '/api/unsubscribe?t=' + consentLib.unsubToken(c.json.id) }); assert(/Example Media Inc\. · 1 Front St W/.test(r.body));
 });
 
 globalThis.fetch = realFetch;

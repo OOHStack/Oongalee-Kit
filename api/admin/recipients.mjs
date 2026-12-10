@@ -5,6 +5,7 @@ import { send, readJson, requireAdmin, sameOrigin, str } from '../_lib/http.mjs'
 import { getSetting, setSetting } from '../_lib/settings.mjs';
 import { validWebhook, maskWebhook, postAlert, siteUrl } from '../_lib/alerts.mjs';
 import { linkPerson } from '../_lib/person.mjs';
+import { emailStatus, unsubLink } from '../_lib/consent.mjs';
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i, TOKEN = /^[a-z0-9_-]{3,60}$/;
 const ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
 function token(name) {
@@ -18,15 +19,18 @@ export default async function handler(req, res) {
   const pool = await db().catch(() => null);
   if (!pool) return send(res, 503, { ok: false, error: 'The database is not connected yet.' });
   if (req.method === 'GET') {
-    const rows = (await pool.query(`select r.*, coalesce(x.sessions,0)::int sessions, coalesce(x.total_ms,0)::float total_ms, x.first_open, x.last_open, coalesce(x.max_index,0)::int max_index,
+    const rows = (await pool.query(`select r.*, pp.unsubscribed_at, pp.consent_basis, pp.consent_date,
+        (select bool_or(consent_contact) from og_leads l where l.person_id = r.person_id) consent, (select max(consent_at) from og_leads l where l.person_id = r.person_id and consent_contact) consent_at,
+        coalesce(x.sessions,0)::int sessions, coalesce(x.total_ms,0)::float total_ms, x.first_open, x.last_open, coalesce(x.max_index,0)::int max_index,
         coalesce(x.devices,0)::int devices, coalesce(p.planner,0)::int planner, coalesce(p.slides,0)::int slides
-      from og_recipients r
+      from og_recipients r left join og_people pp on pp.id = r.person_id
       left join (select ref, count(*) sessions, sum(duration_ms) total_ms, min(started_at) first_open, max(last_at) last_open, max(max_index) max_index, count(distinct vid) devices
         from og_sessions where not internal and ref is not null group by ref) x on x.ref = r.token
       left join (select s.ref, count(*) filter (where e.name like 'planner_%') planner, count(distinct e.slide) filter (where e.name='slide_view') slides
         from og_events e join og_sessions s on s.sid = e.sid where not s.internal and s.ref is not null group by s.ref) p on p.ref = r.token
       order by x.last_open desc nulls last, r.created_at desc limit 2000`)).rows;
     const a = await getSetting(pool, 'alerts', null) || {};
+    rows.forEach(r => { r.email_status = emailStatus(r); r.unsub = r.person_id ? unsubLink(siteUrl(req), r.person_id) : ''; });
     return send(res, 200, { ok: true, recipients: rows, alerts: { set: !!a.webhook, webhook: a.webhook ? maskWebhook(a.webhook) : null, enabled: a.enabled !== false, onOpen: a.onOpen !== false, onPlanner: a.onPlanner !== false, onSignup: !!a.onSignup, onLeadReturn: a.onLeadReturn !== false, onQuestion: a.onQuestion !== false } });
   }
   if (req.method !== 'POST') return send(res, 405, { ok: false });

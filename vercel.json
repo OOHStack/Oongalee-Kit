@@ -8,6 +8,10 @@
       "destination": "/api/render"
     },
     {
+      "source": "/unsubscribe",
+      "destination": "/api/unsubscribe"
+    },
+    {
       "source": "/privacy",
       "destination": "/api/render?page=privacy"
     },

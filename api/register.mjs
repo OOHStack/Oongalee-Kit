@@ -28,6 +28,7 @@ export default async function handler(req, res) {
     const row = r.rows[0];
     const pid = await linkPerson(pool, { email, name, company, client });
     await pool.query('update og_leads set person_id=$1 where id=$2', [pid, row.id]);
+    if (consent) await pool.query('update og_people set unsubscribed_at=null where id=$1 and unsubscribed_at is not null', [pid]);
     await logPrivacy(pool, consent ? 'consent_given' : 'registered_no_consent', hashEmail(email), JSON.stringify({ lead: row.id, notice: NOTICE, text: ctext })).catch(() => {});
     if (row.inserted) {
       const a = await alertSettings(pool).catch(() => null);

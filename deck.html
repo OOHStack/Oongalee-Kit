@@ -358,7 +358,7 @@ p,h1,h2,h3{margin:0}button,input,select{font:inherit;color:inherit}:focus-visibl
 .ogf2{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-bottom:8px}.ogr label{display:block;font-size:12px;font-weight:600;color:#3B2C49}.ogr label i{font-weight:400;font-style:normal;color:#8E7BA3}
 .ogr input:not([type=checkbox]){display:block;width:100%;margin-top:3px;min-height:36px;border:1px solid #D6C9DF;border-radius:8px;padding:0 9px;font:inherit;font-size:14px;color:#271A35;background:#fff}
 .ogr input:focus-visible,.ogr button:focus-visible{outline:2px solid #70359B;outline-offset:1px}
-.ogc[hidden]{display:none!important}.ogc{display:flex!important;gap:8px;align-items:flex-start;font-weight:400!important;font-size:12.5px!important;margin:6px 0}.ogc input{margin-top:2px;accent-color:#70359B}
+.ogc[hidden]{display:none!important}.ogc{display:flex!important;gap:8px;align-items:flex-start;font-weight:400!important;font-size:12.5px!important;margin:6px 0}.ogc input{flex:none;width:15px;height:15px;margin-top:2px;accent-color:#70359B}
 .oghp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}
 .oga{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}.oga button{font:inherit;font-weight:600;border-radius:99px;padding:8px 16px;cursor:pointer;border:1px solid #D6C9DF;background:#fff;color:#271A35}.oga .ogp{background:#70359B;border-color:#70359B;color:#fff}
 #ogMsg{font-size:12.5px;color:#8C1F1F}.ogs{font-size:11.5px;color:#63516F;margin-top:10px}.ogs a{color:#70359B}.ogok{font-size:15px;font-weight:600;padding:10px 0}
@@ -2226,11 +2226,11 @@ window.__og={PATH_MODE,pages,cur,idFromURL,esc,planner:()=>plLast,version:OGV?OG
  <form id="ogForm" novalidate>
   <div class="ogf2"><label>Name<input name="name" autocomplete="name" required maxlength="80"></label><label>Work email<input name="email" type="email" autocomplete="email" required maxlength="160"></label></div>
   <div class="ogf2"><label>Company<input name="company" autocomplete="organization" required maxlength="120"></label><label>Brand <i>(if different)</i><input name="client" maxlength="120"></label></div>
-  <label class="ogc"><input type="checkbox" name="consent"> Oongalee may contact me about this deck and my plan.</label>
+  <label class="ogc"><input type="checkbox" name="consent"> <span id="ogConsentL">Send me follow-up on my plan, plus news and offers, from Oongalee. I can unsubscribe at any time.</span></label>
   <label class="ogc" id="ogDrawC" hidden><input type="checkbox" name="draw"> <span id="ogDrawL">Enter me in the monthly giveaway.</span></label>
   <input class="oghp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
   <div class="oga"><button type="submit" class="ogp">Register</button><button type="button" id="ogLater">Not now</button><span id="ogMsg" role="status"></span></div>
-  <p class="ogs">We use these details only for this deck and follow-up you agree to. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
+  <p class="ogs"><span id="ogSender"></span>We use these details only for this deck and the emails you agree to. <a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
  </form>
 </div>
 <div class="ogr ogask" id="ogAsk" role="dialog" aria-modal="false" aria-labelledby="ogAskT" hidden>
@@ -2306,6 +2306,7 @@ window.OG_CONFIG={endpoint:'/api/collect',register:'/api/register',ask:'/api/ask
  const GW=(window.OG_DATA&&window.OG_DATA.giveaway)||null,FAB=document.getElementById('ogRegOpen');
  if(GW){const d=document.getElementById('ogDraw'),mm=+GW.minMinutes||0;d.hidden=false;d.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span><b>Win a '+esc(GW.prize)+' every month</b>Each month one active registered user wins. Register, tick the giveaway box'+(mm?', and use the deck for '+mm+'+ minutes in a month to be in that month&#8217;s draw':' and you&#8217;re in every monthly draw')+'.<small>No purchase necessary. <a href="'+esc(GW.rulesUrl)+'" target="_blank" rel="noopener">Rules</a></small></span>';
   document.getElementById('ogDrawC').hidden=false;document.getElementById('ogFabL').textContent='Win a '+GW.prize;FAB.classList.add('gw');document.getElementById('mregL').textContent='Register · win a '+GW.prize;document.getElementById('mreg').classList.add('gw');document.getElementById('ogRegT').textContent='Get more from this deck, and a shot at a monthly prize'}
+ {const SD=(window.OG_DATA&&window.OG_DATA.sender)||{},end=t=>String(t).replace(/[.\s]+$/,'')+'. ';if(SD.name){document.getElementById('ogConsentL').textContent='Send me follow-up on my plan, plus news and offers, from '+end(SD.name).trim()+' I can unsubscribe at any time.';document.getElementById('ogSender').textContent=end(SD.name+(SD.address?', '+SD.address:''))}}
  const reg=LS('og_reg');FAB.setAttribute('aria-controls','ogReg');FAB.setAttribute('aria-expanded','false');const MR=document.getElementById('mreg');document.getElementById('mpriv').hidden=false;
  const fab=()=>{const done=LS('og_reg')==='done';FAB.hidden=done;MR.hidden=done;FAB.setAttribute('aria-expanded',String(!R.hidden))};fab();
  /* first visit only: a short note on what the deck measures, then it steps aside (it stays in the menu and on the Privacy page) */

@@ -69,8 +69,8 @@ export default async function handler(req, res) {
 async function recipientAlerts(pool, req, sid, sess, rows) {
   const a = await alertSettings(pool);
   if (!a || (!a.onOpen && !a.onPlanner)) return;
-  const rec = (await pool.query('select * from og_recipients where token=$1', [sess.ref])).rows[0];
-  if (!rec) return;
+  const rec = (await pool.query('select r.*, p.unsubscribed_at from og_recipients r left join og_people p on p.id = r.person_id where r.token=$1', [sess.ref])).rows[0];
+  if (!rec || rec.unsubscribed_at) return;
   const admin = siteUrl(req) + '/admin#rcpV';
   const where = [sess.city, sess.region].filter(Boolean).map(plain).join(', ');
   if (a.onOpen) {
@@ -93,6 +93,7 @@ async function returnAlert(pool, req, sid, vid, sess) {
   if (!a || a.onLeadReturn === false) return;
   const P = await personScope(pool, { vid });
   if (!P.leadIds.length) return;
+  if (P.personId && (await pool.query('select 1 from og_people where id=$1 and unsubscribed_at is not null', [P.personId])).rowCount) return;
   const rows = (await pool.query(`select coalesce(p.name, l.name) name, coalesce(p.company, l.company) company, l.created_at from og_leads l left join og_people p on p.id = l.person_id where l.id = any($1) order by l.created_at`, [P.leadIds])).rows;
   if (!rows.length || new Date(rows[0].created_at) >= new Date(sess.started_at)) return;
   const claim = await pool.query('update og_sessions set alerted=true where sid=$1 and not alerted returning sid', [sid]);

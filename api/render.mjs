@@ -6,6 +6,7 @@ import { points } from './_lib/inventory.mjs';
 import { getSetting, validSlug, isExpired, contactEmail, DEFAULT_CONTACT } from './_lib/settings.mjs';
 import { privacyPage } from './_lib/privacy-page.mjs';
 import { siteUrl } from './_lib/alerts.mjs';
+import { sender as senderOf } from './_lib/consent.mjs';
 import { giveawaySettings, rulesPage, DEFAULTS as GDEF } from './_lib/giveaway.mjs';
 let TPL = null;
 const tpl = () => TPL || (TPL = fs.readFileSync(path.join(process.cwd(), 'deck.html'), 'utf8'));
@@ -49,7 +50,7 @@ export default async function handler(req, res) {
   if (u.searchParams.get('page') === 'privacy') {
     const c = pool ? await contactEmail(pool).catch(() => DEFAULT_CONTACT) : DEFAULT_CONTACT;
     res.statusCode = 200; res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
-    return res.end(privacyPage(c));
+    return res.end(privacyPage(c, pool ? await senderOf(pool).catch(() => ({})) : {}));
   }
   if (u.searchParams.get('page') === 'rules') {
     const g = pool ? await giveawaySettings(pool).catch(() => GDEF) : GDEF;
@@ -67,6 +68,7 @@ export default async function handler(req, res) {
         }
       }
       data.contact = await contactEmail(pool);
+      data.sender = await senderOf(pool);
       const g = await giveawaySettings(pool);
       if (g.enabled && g.sponsor && g.contact) data.giveaway = { prize: g.prize, minMinutes: g.minMinutes, rulesUrl: '/contest-rules' };
       if (rc && rc.showInDeck !== false) data.ratecard = { cpm: rc.cpm, weeklyRate: rc.weeklyRate, thresholds: rc.thresholds || {}, asOf: rc.asOf, premiumNote: rc.premiumNote };
